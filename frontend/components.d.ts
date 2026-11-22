@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AlbumGrid: typeof import('./src/components/AlbumGrid.vue')['default']
     AppNav: typeof import('./src/components/AppNav.vue')['default']
+    BackTop: typeof import('./src/components/BackTop.vue')['default']
     BreadcrumbNav: typeof import('./src/components/BreadcrumbNav.vue')['default']
     DownloadBatchDialog: typeof import('./src/components/DownloadBatchDialog.vue')['default']
     DownloadBrowseNav: typeof import('./src/components/DownloadBrowseNav.vue')['default']

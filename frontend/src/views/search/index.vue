@@ -95,18 +95,6 @@
       <el-empty v-else description="输入关键词或选择标签搜索相册" />
     </main>
 
-    <Transition name="fade">
-      <button
-        v-show="showTopBtn"
-        type="button"
-        class="back-top"
-        aria-label="回到顶部"
-        @click="scrollToTop"
-      >
-        ↑
-      </button>
-    </Transition>
-
     <NodeEditDialog v-model="editOpen" :node="editNode" @saved="onEditSaved" @closed="editNode = null" />
 
     <TagPickerDialog
@@ -161,7 +149,6 @@ import { useTagSearchNavigate } from '@/composables/useTagSearchNavigate'
 import { parseTagSearchMode, TAG_SEARCH_MODE_OPTIONS, type TagSearchMode } from '@/types/search'
 
 const PAGE_SIZE = 20
-const TOP_THRESHOLD = 400
 
 const route = useRoute()
 const router = useRouter()
@@ -179,7 +166,6 @@ const loadingMore = ref(false)
 const nodeTagsMap = ref<Record<number, TagItem[]>>({})
 const progressPercentMap = ref<Record<number, number>>({})
 const sentinelRef = ref<HTMLElement | null>(null)
-const showTopBtn = ref(false)
 const favoriteIds = ref<number[]>([])
 const historyItems = ref<SearchHistoryItem[]>(getSearchHistory())
 const editOpen = ref(false)
@@ -592,14 +578,6 @@ const onBatchDelete = async () => {
   }
 }
 
-const scrollToTop = () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-const onWindowScroll = () => {
-  showTopBtn.value = window.scrollY > TOP_THRESHOLD
-}
-
 const parseTagIds = (raw: unknown) => {
   const text = typeof raw === 'string' ? raw : ''
   return text.split(',').flatMap((part) => {
@@ -638,12 +616,9 @@ onMounted(async () => {
   const [tagsRes, favIdsRes] = await Promise.all([fetchTags(), fetchFavoriteIds()])
   allTags.value = tagsRes.data
   favoriteIds.value = favIdsRes.data
-  window.addEventListener('scroll', onWindowScroll, { passive: true })
-  onWindowScroll()
 })
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', onWindowScroll)
   observer?.disconnect()
 })
 </script>
@@ -763,40 +738,5 @@ onUnmounted(() => {
 
 .load-hint.end {
   color: var(--app-text-secondary);
-}
-
-.back-top {
-  position: fixed;
-  right: 28px;
-  bottom: 32px;
-  z-index: 300;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--app-border);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--app-surface) 92%, transparent);
-  color: var(--app-text-secondary);
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: var(--app-card-shadow-hover);
-  backdrop-filter: blur(12px);
-  transition: transform 0.2s ease, color 0.2s ease;
-}
-
-.back-top:hover {
-  color: var(--app-text);
-  transform: translateY(-2px);
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
 }
 </style>

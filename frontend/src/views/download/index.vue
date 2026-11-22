@@ -11,14 +11,6 @@
       <div class="head-actions">
         <el-button @click="recordsOpen = true">下载记录</el-button>
         <el-button :icon="FullScreen" title="全屏查看下载记录" @click="openRecordsFullscreen" />
-        <template v-if="showGrid && items.length">
-          <el-button :type="selectMode ? 'primary' : 'default'" @click="toggleSelectMode">
-            {{ selectMode ? '取消多选' : '多选' }}
-          </el-button>
-          <el-button v-if="selectMode && selectedIds.size" type="primary" @click="openBatch">
-            下载选中 ({{ selectedIds.size }})
-          </el-button>
-        </template>
       </div>
     </header>
 
@@ -44,6 +36,15 @@
       <DownloadBrowseNav :nav="browseNav" :active-cate="browseCate" @select="onBrowseCate" />
       <p v-if="browseTitle" class="browse-title">{{ browseTitle }}</p>
     </template>
+
+    <div v-if="showGrid && items.length" class="select-bar">
+      <el-button size="small" :type="selectMode ? 'primary' : 'default'" @click="toggleSelectMode">
+        {{ selectMode ? '取消多选' : '多选' }}
+      </el-button>
+      <el-button v-if="selectMode" size="small" type="primary" :disabled="!selectedIds.size" @click="openBatch">
+        下载选中 ({{ selectedIds.size }})
+      </el-button>
+    </div>
 
     <el-skeleton v-if="loading" :rows="4" animated />
     <RemoteAlbumGrid
@@ -318,6 +319,30 @@ h1 {
   margin: 0 0 16px;
   font-size: 15px;
   color: var(--app-text-muted);
+}
+
+.select-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 0 0 16px auto;
+  padding: 6px;
+  background: color-mix(in srgb, var(--app-surface) 92%, transparent);
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  box-shadow: var(--app-card-shadow-hover);
+  backdrop-filter: blur(12px);
+}
+
+@media (max-width: 767px) {
+  .select-bar {
+    top: 8px;
+    max-width: 100%;
+  }
 }
 
 .pager {
