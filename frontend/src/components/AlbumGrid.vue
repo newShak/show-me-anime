@@ -79,8 +79,9 @@
   <Teleport to="body">
     <div
       v-if="menu"
+      ref="menuPop"
       class="menu-pop"
-      :style="{ top: `${menu.y}px`, left: `${menu.x}px` }"
+      :style="menuStyle"
       @click.stop
     >
       <button type="button" @click="pickMenu('edit')">编辑</button>
@@ -92,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { MoreFilled } from '@element-plus/icons-vue'
 import LazyCover from '@/components/LazyCover.vue'
 import type { NodeItem } from '@/types/node'
@@ -131,16 +132,83 @@ const isSelected = (id: number) => selectedSet.value.has(id)
 const isFavorite = (id: number) => favoriteSet.value.has(id)
 const tagsOf = (nodeId: number) => props.nodeTags?.[nodeId] ?? []
 
-const menu = ref<{ node: NodeItem; x: number; y: number } | null>(null)
+const MENU_GAP = 4
+const VIEW_PAD = 8
+const MENU_EST_W = 120
+const MENU_EST_H = 160
+
+const menu = ref<{ node: NodeItem } | null>(null)
+const menuAnchor = ref<HTMLElement | null>(null)
+const menuPop = ref<HTMLElement | null>(null)
+const menuStyle = ref({ top: '0px', left: '0px' })
+
+const viewportBox = () => {
+  const vv = window.visualViewport
+  return {
+    width: vv?.width ?? window.innerWidth,
+    height: vv?.height ?? window.innerHeight,
+    offsetTop: vv?.offsetTop ?? 0,
+    offsetLeft: vv?.offsetLeft ?? 0,
+  }
+}
+
+/** 空间不足时改向上展开，并夹在当前可视区内，避免被视口下沿挡住 */
+const layoutMenu = (rect: DOMRect, width: number, height: number) => {
+  const vp = viewportBox()
+  const anchorTop = rect.top + vp.offsetTop
+  const anchorBottom = rect.bottom + vp.offsetTop
+  const anchorRight = rect.right + vp.offsetLeft
+  const viewTop = vp.offsetTop
+  const viewBottom = vp.offsetTop + vp.height
+  const viewLeft = vp.offsetLeft
+  const viewRight = vp.offsetLeft + vp.width
+  const spaceBelow = viewBottom - VIEW_PAD - (anchorBottom + MENU_GAP)
+  const spaceAbove = anchorTop - MENU_GAP - (viewTop + VIEW_PAD)
+  let top = spaceBelow >= height || spaceBelow >= spaceAbove
+    ? anchorBottom + MENU_GAP
+    : anchorTop - MENU_GAP - height
+  const minTop = viewTop + VIEW_PAD
+  const maxTop = viewBottom - VIEW_PAD - height
+  top = Math.min(Math.max(minTop, top), Math.max(minTop, maxTop))
+  let left = anchorRight - width
+  const minLeft = viewLeft + VIEW_PAD
+  const maxLeft = viewRight - VIEW_PAD - width
+  left = Math.min(Math.max(minLeft, left), Math.max(minLeft, maxLeft))
+  menuStyle.value = { top: `${top}px`, left: `${left}px` }
+}
+
+const placeMenu = () => {
+  const anchor = menuAnchor.value
+  const pop = menuPop.value
+  if (!menu.value || !anchor || !pop) return
+  const rect = anchor.getBoundingClientRect()
+  const vp = viewportBox()
+  const offscreen = rect.bottom <= 0 || rect.top >= vp.height || rect.right <= 0 || rect.left >= vp.width
+  if (offscreen) {
+    closeMenu()
+    return
+  }
+  layoutMenu(rect, pop.offsetWidth, pop.offsetHeight)
+}
 
 const openMenu = (node: NodeItem, e: MouseEvent) => {
   const el = e.currentTarget as HTMLElement
-  const r = el.getBoundingClientRect()
-  menu.value = { node, x: Math.max(8, r.right - 120), y: r.bottom + 4 }
+  menuAnchor.value = el
+  layoutMenu(el.getBoundingClientRect(), MENU_EST_W, MENU_EST_H)
+  menu.value = { node }
+  nextTick(placeMenu)
 }
 
 const closeMenu = () => {
   menu.value = null
+  menuAnchor.value = null
+}
+
+const onScroll = (e: Event) => {
+  if (!menu.value) return
+  const target = e.target
+  if (target instanceof Node && menuPop.value?.contains(target)) return
+  placeMenu()
 }
 
 const pickMenu = (cmd: string) => {
@@ -152,8 +220,20 @@ const pickMenu = (cmd: string) => {
 
 const onDocClick = () => closeMenu()
 
-onMounted(() => document.addEventListener('click', onDocClick))
-onUnmounted(() => document.removeEventListener('click', onDocClick))
+onMounted(() => {
+  document.addEventListener('click', onDocClick)
+  document.addEventListener('scroll', onScroll, true)
+  window.addEventListener('resize', placeMenu)
+  window.visualViewport?.addEventListener('resize', placeMenu)
+  window.visualViewport?.addEventListener('scroll', placeMenu)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('scroll', onScroll, true)
+  window.removeEventListener('resize', placeMenu)
+  window.visualViewport?.removeEventListener('resize', placeMenu)
+  window.visualViewport?.removeEventListener('scroll', placeMenu)
+})
 
 const progressText = (node: NodeItem) => {
   if (node.node_type === 'container' || node.image_count <= 0) return ''
@@ -375,11 +455,14 @@ const subText = (node: NodeItem) => {
   position: fixed;
   z-index: 3000;
   min-width: 120px;
+  max-height: calc(100dvh - 16px);
   padding: 4px;
   border: 1px solid var(--app-border);
   border-radius: 8px;
   background: var(--app-surface);
   box-shadow: var(--app-card-shadow-hover);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .menu-pop button {
