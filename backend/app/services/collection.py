@@ -213,6 +213,16 @@ def delete_collection(db: Session, collection_id: int) -> None:
     logger.info("delete collection id=%s result=%s", collection_id, "SUCCESS")
 
 
+def delete_all_collections(db: Session) -> int:
+    """删除全部合集和章节关系，相册节点与磁盘文件保留。"""
+    count = db.query(Collection).count()
+    db.query(CollectionChapter).delete(synchronize_session=False)
+    db.query(Collection).delete(synchronize_session=False)
+    db.commit()
+    logger.info("delete all collections, count=%s result=%s", count, "SUCCESS")
+    return count
+
+
 def remove_collection_chapter(db: Session, collection_id: int, node_id: int) -> CollectionDetail:
     collection = _get(db, collection_id)
     chapter = (

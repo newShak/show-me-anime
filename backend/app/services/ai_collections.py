@@ -13,7 +13,7 @@ from app.services.ai_chat import AiChatError, parse_reply
 from app.utils.natural_sort import natural_sort_key
 
 logger = logging.getLogger(__name__)
-BATCH_SIZE = 80
+SUGGEST_TIMEOUT = 180
 
 _SYSTEM = (
     "你只返回一个 JSON 对象，不要解释。"
@@ -22,6 +22,12 @@ _SYSTEM = (
     "按作品内容分组：必须是同一部作品或同一系列，名称、路径或标签里的系列名、章节号要能对上。"
     "可以是某作者的某一个系列。不要因为作者相同就把不同作品放进同一个合集。"
     "不要新建只以作者名命名的合集。已有合集若只是作者名，也不要加入仅作者相同、内容不同的相册。"
+    "第一条用户消息是全部未分组相册。第二条用户消息是这次的合集和任务。"
+)
+
+_GATHER_RULE = (
+    "这次只能把相册加入指定合集。create 必须是空数组。不要使用其他 collection_id。"
+    "只加入和该合集已有章节属于同一系列的相册。作者相同但系列不同的不要加入。"
 )
 
 
@@ -104,16 +110,15 @@ def _ints(values) -> list[int]:
     return [item for item in values if isinstance(item, int) and not isinstance(item, bool)]
 
 
+def _dump(payload: dict) -> str:
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
 def build_messages(mode: str, albums: list[AlbumFact], facts: list[CollectionFact], collection_id: int | None) -> list[dict]:
-    """拼出一轮分组请求。用户消息只含名称、路径和标签。"""
-    system = _SYSTEM
-    if mode == "gather":
-        system += (
-            f"这次只能把相册加入合集 {collection_id}。create 必须是空数组。不要使用其他 collection_id。"
-            "只加入和该合集已有章节属于同一系列的相册。作者相同但系列不同的不要加入。"
-        )
+    """系统说明和相册列表保持稳定前缀，本次任务放在最后一条。"""
     if mode == "organize":
         collection_payload = [{"id": item.id, "name": item.name, "sample_names": list(item.sample_names)} for item in facts]
+        task: dict = {"collections": collection_payload}
     else:
         collection_payload = [
             {
@@ -123,13 +128,17 @@ def build_messages(mode: str, albums: list[AlbumFact], facts: list[CollectionFac
             }
             for item in facts
         ]
-    user = {
-        "albums": [{"id": album.id, "name": album.name, "path": album.path, "tags": album.tags} for album in albums],
-        "collections": collection_payload,
+        task = {"collection_id": collection_id, "rule": _GATHER_RULE, "collections": collection_payload}
+    album_payload = {
+        "albums": [
+            {"id": album.id, "name": album.name, "path": album.path, "tags": album.tags}
+            for album in sorted(albums, key=lambda album: album.id)
+        ]
     }
     return [
-        {"role": "system", "content": system},
-        {"role": "user", "content": json.dumps(user, ensure_ascii=False)},
+        {"role": "system", "content": _SYSTEM},
+        {"role": "user", "content": _dump(album_payload)},
+        {"role": "user", "content": _dump(task)},
     ]
 
 
@@ -195,7 +204,7 @@ def merge_replies(
 
 
 def suggest_collections(db: Session, mode: str, collection_id: int | None, complete) -> list[dict]:
-    """分批询问模型。任一批失败则整次失败，没有候选时不调用模型。"""
+    """一次把全部未分组相册交给模型。没有候选时不调用模型。"""
     if mode not in ("organize", "gather"):
         raise ValueError("mode 无效")
     if mode == "gather":
@@ -208,17 +217,19 @@ def suggest_collections(db: Session, mode: str, collection_id: int | None, compl
     if not albums:
         logger.info("suggest done mode=%s collection_id=%s groups=%s result=%s", mode, collection_id, 0, "SUCCESS")
         return []
-    batches = []
-    for start in range(0, len(albums), BATCH_SIZE):
-        chunk = albums[start:start + BATCH_SIZE]
-        try:
-            parsed = parse_reply(complete(build_messages(mode, chunk, facts, collection_id)))
-        except AiChatError:
-            raise
-        except Exception as exc:
-            raise AiChatError("模型请求失败") from exc
-        batches.append(([album.id for album in chunk], parsed))
-    groups = merge_replies(batches, {album.id: album for album in albums}, facts, mode=mode, collection_id=collection_id)
+    try:
+        parsed = parse_reply(complete(build_messages(mode, albums, facts, collection_id)))
+    except AiChatError:
+        raise
+    except Exception as exc:
+        raise AiChatError("模型请求失败") from exc
+    groups = merge_replies(
+        [([album.id for album in albums], parsed)],
+        {album.id: album for album in albums},
+        facts,
+        mode=mode,
+        collection_id=collection_id,
+    )
     logger.info("suggest done mode=%s collection_id=%s groups=%s result=%s", mode, collection_id, len(groups), "SUCCESS")
     return groups
 

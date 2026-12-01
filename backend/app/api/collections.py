@@ -17,7 +17,7 @@ from app.schemas.collection import (
 )
 from app.services import collection as collection_service
 from app.services.ai_chat import AiChatError, complete_chat
-from app.services.ai_collections import apply_suggestion, suggest_collections
+from app.services.ai_collections import SUGGEST_TIMEOUT, apply_suggestion, suggest_collections
 
 router = APIRouter(prefix="/collections", tags=["collections"])
 
@@ -43,6 +43,14 @@ def post_collection(body: CollectionCreate, db: Session = Depends(get_db)) -> Co
     return _call(lambda: collection_service.create_collection(db, body.name))
 
 
+@router.delete("")
+@router.delete("/")
+def remove_all_collections(db: Session = Depends(get_db)) -> dict:
+    """删除全部合集，相册文件保留。"""
+    count = collection_service.delete_all_collections(db)
+    return {"ok": True, "deleted": count}
+
+
 def _ai_ready(settings) -> None:
     if not (settings.ai_base_url.strip() and settings.ai_api_key.strip() and settings.ai_model.strip()):
         raise ValueError("请先在 AI 配置中填写接口地址、密钥和模型")
@@ -58,7 +66,7 @@ def post_suggest(body: SuggestRequest, db: Session = Depends(get_db)) -> Suggest
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     def complete(messages):
-        return complete_chat(settings.ai_base_url, settings.ai_api_key, settings.ai_model, messages, 60)
+        return complete_chat(settings.ai_base_url, settings.ai_api_key, settings.ai_model, messages, SUGGEST_TIMEOUT)
 
     try:
         groups = suggest_collections(db, body.mode, body.collection_id, complete)

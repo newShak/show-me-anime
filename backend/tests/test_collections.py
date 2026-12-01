@@ -209,6 +209,21 @@ def test_list_orders_by_recent_update(client):
     assert names[1] == second["name"]
 
 
+def test_delete_all_collections_keeps_nodes(client, gallery):
+    nodes = _scan(client, gallery)
+    first = _create(client, "一")
+    second = _create(client, "二")
+    client.post(f"/api/collections/{first['id']}/chapters", json={"node_ids": [nodes["solo"]["id"]]})
+    client.post(f"/api/collections/{second['id']}/chapters", json={"node_ids": [nodes["mix"]["id"]]})
+    deleted = client.delete("/api/collections")
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] == 2
+    assert client.get("/api/collections").json() == []
+    assert client.get(f"/api/nodes/{nodes['solo']['id']}").status_code == 200
+    assert (gallery / "solo").exists()
+    assert (gallery / "mix").exists()
+
+
 def test_delete_collection_keeps_nodes(client, gallery):
     nodes = _scan(client, gallery)
     created = _create(client)

@@ -16,6 +16,8 @@ export const updateCollection = (
 
 export const deleteCollection = (id: number) => http.delete(`/collections/${id}`)
 
+export const deleteAllCollections = () => http.delete<{ ok: boolean; deleted: number }>('/collections')
+
 export const addCollectionChapters = (id: number, nodeIds: number[]) =>
   http.post<ChapterAddResult>(`/collections/${id}/chapters`, { node_ids: nodeIds })
 

@@ -60,11 +60,14 @@ def test_prompt_requires_series_not_author_only():
     from app.services.ai_collections import AlbumFact, build_messages
 
     album = AlbumFact(1, "示例", "a/b", "作者甲")
-    organize = build_messages("organize", [album], [], None)[0]["content"]
-    assert "同一系列" in organize
-    assert "不要因为作者相同" in organize
-    gather = build_messages("gather", [album], [], 3)[0]["content"]
-    assert "系列不同的不要加入" in gather
+    organize = build_messages("organize", [album], [], None)
+    assert "同一系列" in organize[0]["content"]
+    assert "不要因为作者相同" in organize[0]["content"]
+    gather = build_messages("gather", [album], [], 3)
+    assert gather[0]["content"] == organize[0]["content"]
+    assert gather[1]["content"] == organize[1]["content"]
+    assert "系列不同的不要加入" in gather[2]["content"]
+    assert "系列不同的不要加入" not in gather[0]["content"]
 
 
 def test_ai_settings_roundtrip(client):
@@ -155,8 +158,8 @@ def test_suggest_filters_and_drops_short_create(client, gallery, monkeypatch):
     res = client.post("/api/collections/suggest", json={"mode": "organize"})
     assert res.status_code == 200
     groups = res.json()["groups"]
-    assert captured["timeout"] == 60
-    sent = json.loads(captured["messages"][-1]["content"])
+    assert captured["timeout"] == 180
+    sent = json.loads(captured["messages"][1]["content"])
     sent_ids = {item["id"] for item in sent["albums"]}
     assert nodes["solo"]["id"] not in sent_ids
     assert nodes["series"]["id"] not in sent_ids
@@ -239,17 +242,30 @@ def test_duplicate_node_keeps_first_group(client, gallery, monkeypatch):
     assert [item["node_id"] for item in groups[1]["albums"]] == [ch2, ch10]
 
 
-def test_second_batch_failure_discards_first(client, gallery, monkeypatch):
-    _scan(client, gallery)
+def test_suggest_sends_all_unassigned_albums_once(client, gallery, monkeypatch):
+    nodes = _scan(client, gallery)
     _configure(client)
-    monkeypatch.setattr("app.services.ai_collections.BATCH_SIZE", 1)
     calls = {"n": 0}
 
-    def fake(*args, **kwargs):
+    def fake(base_url, api_key, model, messages, timeout):
         calls["n"] += 1
-        if calls["n"] == 2:
-            raise AiChatError("boom")
+        calls["ids"] = {item["id"] for item in json.loads(messages[1]["content"])["albums"]}
         return '{"assign": [], "create": []}'
+
+    monkeypatch.setattr("app.api.collections.complete_chat", fake)
+    res = client.post("/api/collections/suggest", json={"mode": "organize"})
+    assert res.status_code == 200
+    assert calls["n"] == 1
+    expected = {node["id"] for node in nodes.values() if node["node_type"] in ("album", "both")}
+    assert calls["ids"] == expected
+
+
+def test_suggest_failure_returns_502(client, gallery, monkeypatch):
+    _scan(client, gallery)
+    _configure(client)
+
+    def fake(*args, **kwargs):
+        raise AiChatError("boom")
 
     monkeypatch.setattr("app.api.collections.complete_chat", fake)
     res = client.post("/api/collections/suggest", json={"mode": "organize"})

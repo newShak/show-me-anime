@@ -127,7 +127,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { Close } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import SearchBar from '@/components/SearchBar.vue'
@@ -154,6 +154,8 @@ import type { NodeItem } from '@/types/node'
 import type { TagItem } from '@/types/tag'
 import { useTagSearchNavigate } from '@/composables/useTagSearchNavigate'
 import { parseTagSearchMode, TAG_SEARCH_MODE_OPTIONS, type TagSearchMode } from '@/types/search'
+import { clearPageScroll, hasPageScroll, restorePageScroll, savePageScroll } from '@/composables/usePageScroll'
+import { getSearchViewCache, searchViewKey, setSearchViewCache } from '@/composables/useSearchViewCache'
 
 const PAGE_SIZE = 20
 
@@ -421,6 +423,39 @@ const onClearHistory = () => {
   refreshHistory()
 }
 
+const currentSearchKey = () => searchViewKey(query.value, selectedTagIds.value, tagMode.value)
+
+const rememberSearchView = () => {
+  setSearchViewCache(currentSearchKey(), {
+    items: items.value,
+    total: total.value,
+    offset: offset.value,
+    nodeTags: nodeTagsMap.value,
+    progress: progressPercentMap.value,
+  })
+  savePageScroll('search')
+}
+
+const restoreSearchView = () => {
+  if (!hasPageScroll('search')) return false
+  const cached = getSearchViewCache(currentSearchKey())
+  if (!cached) {
+    clearPageScroll('search')
+    return false
+  }
+  items.value = cached.items
+  total.value = cached.total
+  offset.value = cached.offset
+  nodeTagsMap.value = cached.nodeTags
+  progressPercentMap.value = cached.progress
+  void restorePageScroll('search')
+  return true
+}
+
+onBeforeRouteLeave(() => {
+  rememberSearchView()
+})
+
 const openNode = (node: NodeItem) => {
   touchAlbumView(node)
   router.push(`/browse/${node.id}`)
@@ -611,6 +646,8 @@ watch(
     query.value = typeof q === 'string' ? q : ''
     selectedTagIds.value = parseTagIds(tags)
     tagMode.value = parseTagSearchMode(mode)
+    if (restoreSearchView()) return
+    window.scrollTo(0, 0)
     runSearch()
   },
   { immediate: true },

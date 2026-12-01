@@ -3,6 +3,9 @@
     <header class="head">
       <h1>合集</h1>
       <div class="head-actions">
+        <el-button type="danger" plain :disabled="loading || !items.length" @click="onDeleteAll">
+          删除所有合集
+        </el-button>
         <el-button @click="suggestOpen = true">整理未分组</el-button>
         <el-button type="primary" @click="onCreate">新建合集</el-button>
       </div>
@@ -35,15 +38,25 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import CollectionEditDialog from '@/components/CollectionEditDialog.vue'
 import CollectionSuggestDialog from '@/components/CollectionSuggestDialog.vue'
 import LazyCover from '@/components/LazyCover.vue'
-import { createCollection, deleteCollection, fetchCollection, fetchCollections } from '@/api/collections'
+import {
+  createCollection,
+  deleteAllCollections,
+  deleteCollection,
+  fetchCollection,
+  fetchCollections,
+} from '@/api/collections'
 import { apiErrorMessage } from '@/api/http'
 import { coverThumbUrl } from '@/api/nodes'
+import { restorePageScroll, savePageScroll } from '@/composables/usePageScroll'
 import type { CollectionDetail, CollectionSummary } from '@/types/collection'
+
+const DELETE_ALL_CONFIRM = '确定全部删除'
+const COLLECTIONS_SCROLL = 'collections'
 
 const router = useRouter()
 const items = ref<CollectionSummary[]>([])
@@ -61,7 +74,12 @@ const load = async () => {
   } finally {
     loading.value = false
   }
+  await restorePageScroll(COLLECTIONS_SCROLL)
 }
+
+onBeforeRouteLeave(() => {
+  savePageScroll(COLLECTIONS_SCROLL)
+})
 
 const open = (id: number) => router.push(`/collections/${id}`)
 
@@ -82,6 +100,23 @@ const onCreate = async () => {
 const onEdit = async (id: number) => {
   editing.value = (await fetchCollection(id)).data
   editOpen.value = true
+}
+
+const onDeleteAll = async () => {
+  try {
+    await ElMessageBox.prompt('将删除全部合集，相册文件会保留。请输入「确定全部删除」。', '删除所有合集', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      inputPlaceholder: DELETE_ALL_CONFIRM,
+      inputValidator: (value) => (value === DELETE_ALL_CONFIRM ? true : '请输入确定全部删除'),
+    })
+    await deleteAllCollections()
+    ElMessage.success('已删除全部合集')
+    await load()
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return
+    ElMessage.error(apiErrorMessage(err, '删除失败'))
+  }
 }
 
 const onDelete = async (item: CollectionSummary) => {
