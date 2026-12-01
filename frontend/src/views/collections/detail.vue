@@ -47,6 +47,7 @@
             </div>
             <div class="chapter-actions" @pointerdown.stop @click.stop>
               <el-button text size="small" @click="readChapter(chapter.node_id)">阅读</el-button>
+              <el-button text size="small" @click="openAlbum(chapter.node_id)">相册</el-button>
               <el-button text size="small" @click="removeChapter(chapter.node_id)">移出</el-button>
               <el-button text size="small" type="danger" @click="deleteChapter(chapter.node_id, chapter.name)">删除</el-button>
             </div>
@@ -118,6 +119,10 @@ const allVisible = computed(() => visibleCount.value >= images.value.length)
 
 const goReader = (nodeId: number, page: number) => {
   router.push({ path: `/reader/${nodeId}`, query: { page: String(page), mode: 'scroll' } })
+}
+
+const openAlbum = (nodeId: number) => {
+  router.push(`/browse/${nodeId}`)
 }
 
 const load = async () => {
@@ -386,7 +391,8 @@ watch(collectionId, load, { immediate: true })
   font-size: 12px;
 }
 .chapter-actions {
-  justify-content: space-between;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-top: 8px;
   padding: 2px 4px;
   border-top: 1px solid var(--app-border);

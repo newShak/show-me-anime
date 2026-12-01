@@ -10,9 +10,10 @@
         <el-button type="primary" @click="onCreate">新建合集</el-button>
       </div>
     </header>
+    <el-input v-model="keyword" clearable placeholder="搜索合集名称" class="search" />
     <el-skeleton v-if="loading" :rows="4" animated />
-    <div v-else-if="items.length" class="grid">
-      <article v-for="item in items" :key="item.id" class="card" @click="open(item.id)">
+    <div v-else-if="visibleItems.length" class="grid">
+      <article v-for="item in visibleItems" :key="item.id" class="card" @click="open(item.id)">
         <div class="cover-wrap">
           <LazyCover
             v-if="item.cover_node_id && item.cover_rel_path"
@@ -30,14 +31,14 @@
         </div>
       </article>
     </div>
-    <el-empty v-else description="还没有合集" />
+    <el-empty v-else :description="items.length ? '无匹配合集' : '还没有合集'" />
     <CollectionEditDialog v-model="editOpen" :detail="editing" @saved="load" />
     <CollectionSuggestDialog v-model="suggestOpen" mode="organize" @done="load" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import CollectionEditDialog from '@/components/CollectionEditDialog.vue'
@@ -60,7 +61,13 @@ const COLLECTIONS_SCROLL = 'collections'
 
 const router = useRouter()
 const items = ref<CollectionSummary[]>([])
+const keyword = ref('')
 const loading = ref(false)
+const visibleItems = computed(() => {
+  const q = keyword.value.trim().toLowerCase()
+  if (!q) return items.value
+  return items.value.filter((item) => item.name.toLowerCase().includes(q))
+})
 const editOpen = ref(false)
 const suggestOpen = ref(false)
 const editing = ref<CollectionDetail | null>(null)
@@ -152,6 +159,10 @@ onMounted(load)
 .head h1 {
   margin: 0;
   font-size: 22px;
+}
+.search {
+  max-width: 360px;
+  margin-bottom: 16px;
 }
 .grid {
   display: grid;

@@ -4,7 +4,7 @@
     <el-input
       v-model="searchQuery"
       clearable
-      placeholder="搜索文件夹或相册…"
+      placeholder="搜索容器…"
       class="search-input"
       @input="onSearchInput"
     />
@@ -22,7 +22,7 @@
           <span class="search-path">{{ item.path }}</span>
         </li>
       </ul>
-      <p v-else class="empty-hint">无匹配目录</p>
+      <p v-else class="empty-hint">无匹配容器</p>
     </div>
     <template v-else>
       <div class="root-row">
@@ -116,8 +116,8 @@ const runSearch = async (q: string) => {
   }
   searchLoading.value = true
   try {
-    const { data } = await searchNodes({ q: text, limit: 40 })
-    searchResults.value = data.items.filter(isMovableTarget)
+    const { data } = await searchNodes({ q: text, limit: 40, nodeTypes: ['container'] })
+    searchResults.value = data.items.filter((item) => item.node_type === 'container' && isMovableTarget(item))
     for (const item of searchResults.value) pathMap.value[item.id] = item.path
   } catch {
     searchResults.value = []

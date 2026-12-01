@@ -29,7 +29,7 @@
     </template>
   </el-dialog>
 
-  <el-dialog v-model="pickerOpen" title="选择合集" width="min(440px, 92vw)" append-to-body @open="resetPicker">
+  <el-dialog v-model="pickerOpen" title="选择合集" width="min(520px, 92vw)" append-to-body @open="resetPicker">
     <el-input v-model="keyword" clearable placeholder="搜索合集" />
     <div class="list" @scroll="onScroll">
       <button
@@ -162,7 +162,7 @@ const confirm = async () => {
 }
 
 .pick-btn {
-  min-height: 56px;
+  min-height: 72px;
   padding: 8px 12px;
 }
 
@@ -174,10 +174,10 @@ const confirm = async () => {
 
 .pick-cover,
 .row-cover {
-  flex: 0 0 36px;
-  width: 36px;
-  height: 48px;
-  border-radius: 4px;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 96px;
+  border-radius: 6px;
   overflow: hidden;
   background: var(--app-cover-bg);
 }
@@ -194,7 +194,7 @@ const confirm = async () => {
   display: grid;
   place-items: center;
   color: var(--app-text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .pick-text,
@@ -227,7 +227,7 @@ const confirm = async () => {
 }
 
 .list {
-  max-height: 360px;
+  max-height: 520px;
   margin-top: 12px;
   overflow: auto;
   display: flex;
