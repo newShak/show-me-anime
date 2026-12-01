@@ -6,6 +6,7 @@ import re
 import threading
 import time
 import uuid
+from contextlib import nullcontext
 from pathlib import Path
 
 from PIL import Image
@@ -15,6 +16,7 @@ from app.config import Settings, get_settings
 from app.db.session import SessionLocal, get_engine
 from app.db.models import DownloadRecord
 from app.services.download.cache import (
+    IMAGE_SUFFIXES,
     cleanup_job_cache,
     job_cache_dir,
     move_cache_files_to_dest,
@@ -315,9 +317,12 @@ def _update(job_id: str, **kwargs) -> None:
 
 
 def default_target_rel_path(source: str, title: str, album_id: str, settings: Settings | None = None) -> str:
+    return album_target_rel_path(default_parent_rel_path(settings), title, album_id)
+
+
+def default_parent_rel_path(settings: Settings | None = None) -> str:
     settings = settings or get_settings()
-    base = _safe_rel_path(settings.download_default_subdir) or "imports/wnacg"
-    return album_target_rel_path(base, title, album_id)
+    return _safe_rel_path(settings.download_default_subdir) or "imports"
 
 
 def album_target_rel_path(parent_rel_path: str, title: str, album_id: str) -> str:
@@ -500,7 +505,7 @@ def retry_download_job(job_id: str) -> RetryJobResult:
     cache_dir = job_cache_dir(settings, job_id)
     from app.services.download.transfer import is_job_resumable
 
-    if is_job_resumable(cache_dir):
+    if is_job_resumable(cache_dir) or _cache_has_pages(cache_dir):
         message = "等待续传"
     else:
         cleanup_job_cache(cache_dir)
@@ -691,6 +696,16 @@ def _run_job(job_id: str) -> None:
 
         if settings.download_use_mock or str(target.urls[0]).startswith("mock://"):
             pre_skipped = _write_mock_images(cache_dir, job.title, job.album_id, dest_dir, overwrite)
+        elif target.kind == "images" and hasattr(adapter, "fetch_download_file"):
+            pre_skipped = _write_fetched_images(
+                adapter,
+                job.album_id,
+                len(target.urls),
+                cache_dir,
+                dest_dir,
+                job_id,
+                overwrite,
+            )
         elif target.kind == "images":
             pre_skipped = _write_images(
                 target.urls, cache_dir, dest_dir, job_id, len(target.urls), target.referer, overwrite
@@ -758,6 +773,69 @@ def _write_mock_images(
         img = Image.new("RGB", (800, 1200), color)
         img.save(cache_dir / name, format="JPEG", quality=88)
     (cache_dir / ".mock-source.txt").write_text(f"mock wnacg {album_id} {title}\n", encoding="utf-8")
+    return skipped
+
+
+def _page_file(directory: Path, index: int) -> bool:
+    """这一页是否已经有非空图片。缓存和画廊都认。"""
+    if not directory.is_dir():
+        return False
+    stem = f"{index + 1:03d}"
+    return any(
+        (path := directory / f"{stem}{ext}").is_file() and path.stat().st_size > 0
+        for ext in IMAGE_SUFFIXES
+    )
+
+
+def _cache_has_pages(cache_dir: Path) -> bool:
+    """缓存里是否已有下完的单页，用于失败后续传而不是整本重下。"""
+    if not cache_dir.is_dir():
+        return False
+    return any(
+        item.is_file()
+        and not item.name.startswith(".")
+        and item.suffix.lower() in IMAGE_SUFFIXES
+        and item.stat().st_size > 0
+        for item in cache_dir.iterdir()
+    )
+
+
+def _write_fetched_images(
+    adapter,
+    album_id: str,
+    total: int,
+    cache_dir: Path,
+    dest_dir: Path,
+    job_id: str,
+    overwrite: bool,
+) -> int:
+    """按适配器逐张取图。JM 在这里还原打乱的内页，进度和跳过规则与直链图片一致。"""
+    from app.services.download.transfer import SpeedLimiter
+
+    settings = get_settings()
+    limiter = SpeedLimiter(settings.download_speed_limit_kbps)
+    fetched = skipped = done = 0
+    opener = getattr(adapter, "open_download_client", None)
+    with opener() if opener else nullcontext() as client:
+        for index in range(total):
+            _check_cancel(job_id)
+            if not overwrite and _page_file(dest_dir, index):
+                skipped += 1
+                done += 1
+                _update(job_id, progress=5 + int(80 * done / max(total, 1)), message=f"下载 {done}/{total}")
+                continue
+            if not overwrite and _page_file(cache_dir, index):
+                done += 1
+                _update(job_id, progress=5 + int(80 * done / max(total, 1)), message=f"下载 {done}/{total}")
+                continue
+            data, media = adapter.fetch_download_file(album_id, index, client)
+            ext = _guess_ext("", media)
+            name = f"{index + 1:03d}{ext}"
+            limiter.wait(len(data))
+            (cache_dir / name).write_bytes(data)
+            fetched += 1
+            done += 1
+            _update(job_id, progress=5 + int(80 * done / max(total, 1)), message=f"下载 {done}/{total}")
     return skipped
 
 
@@ -866,5 +944,7 @@ def _guess_ext(url: str, content_type: str | None) -> str:
         return ".png"
     if content_type and "webp" in content_type:
         return ".webp"
-    m = re.search(r"\.(jpe?g|png|webp)(?:\?|$)", url, re.I)
+    if content_type and "gif" in content_type:
+        return ".gif"
+    m = re.search(r"\.(jpe?g|png|webp|gif)(?:\?|$)", url, re.I)
     return f".{m.group(1).lower()}" if m else ".jpg"

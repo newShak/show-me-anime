@@ -31,9 +31,41 @@ def test_recent_views_touch_trim_and_clear(client, gallery, monkeypatch, tmp_pat
     recent = client.get("/api/library/recent").json()
     assert len(recent) == 2
     assert {n["id"] for n in recent} == set(ids[-2:])
+    assert all(isinstance(n["viewed_at"], (int, float)) for n in recent)
+    assert all(n["page_index"] is None for n in recent)
+
+    client.put(f"/api/nodes/{ids[-1]}/progress", json={"page_index": 0})
+    recent = client.get("/api/library/recent").json()
+    hit = next(n for n in recent if n["id"] == ids[-1])
+    assert hit["page_index"] == 0
 
     assert client.delete("/api/library/recent").status_code == 204
     assert client.get("/api/library/recent").json() == []
+
+
+def test_recent_view_records_album_only(client, gallery):
+    collection = gallery / "collection"
+    (collection / "album-a").mkdir(parents=True)
+    Image.new("RGB", (40, 40), (255, 0, 0)).save(collection / "album-a" / "1.jpg", format="JPEG")
+    mixed = gallery / "mixed"
+    mixed.mkdir()
+    Image.new("RGB", (40, 40), (0, 255, 0)).save(mixed / "cover.jpg", format="JPEG")
+    (mixed / "child").mkdir()
+    Image.new("RGB", (40, 40), (0, 0, 255)).save(mixed / "child" / "1.jpg", format="JPEG")
+    _make_album(gallery, "book")
+    client.post("/api/scan/trigger")
+
+    nodes = client.get("/api/nodes").json()
+    by_name = {n["name"]: n for n in nodes}
+    assert by_name["collection"]["node_type"] == "container"
+    assert by_name["mixed"]["node_type"] == "both"
+    assert by_name["book"]["node_type"] == "album"
+
+    for name in ("collection", "mixed", "book"):
+        assert client.post(f"/api/library/recent/{by_name[name]['id']}").status_code == 204
+
+    recent = client.get("/api/library/recent").json()
+    assert [n["id"] for n in recent] == [by_name["book"]["id"]]
 
 
 def test_favorites_toggle_list_and_clear(client, gallery):

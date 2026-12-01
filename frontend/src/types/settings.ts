@@ -20,6 +20,7 @@ export type Settings = {
   download_default_subdir: string
   download_use_mock: boolean
   download_api_domain: string
+  download_jm_api_domain: string
   download_preview_batch_size: number
   download_concurrency: number
   download_speed_limit_kbps: number
@@ -48,6 +49,7 @@ export type SettingsUpdate = Partial<
     | 'download_default_subdir'
     | 'download_use_mock'
     | 'download_api_domain'
+    | 'download_jm_api_domain'
     | 'download_preview_batch_size'
     | 'download_concurrency'
     | 'download_speed_limit_kbps'

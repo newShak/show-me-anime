@@ -66,7 +66,7 @@ class RemoteDetailResponse(BaseModel):
     chapter_count: int = 0
     chapters: list[RemoteChapterResponse] = []
     default_target_rel_path: str
-    default_parent_rel_path: str = "imports/wnacg"
+    default_parent_rel_path: str = "imports"
 
 
 class RemotePreviewBatchResponse(BaseModel):

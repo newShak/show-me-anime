@@ -340,7 +340,21 @@ class Scanner:
         )
 
         if not subdirs and not images and not archives:
-            return None
+            # 空目录默认不入库。已经建过的容器要留着，否则新建后的热扫描会把它当成已删除。
+            prev = existing.get(rel) if rel else None
+            if prev is None or prev.node_type != constants.CONTAINER or prev.source_type != constants.SOURCE_FOLDER:
+                return None
+            return {
+                "path": rel,
+                "name": current.name,
+                "node_type": constants.CONTAINER,
+                "source_type": constants.SOURCE_FOLDER,
+                "image_count": 0,
+                "subdir_count": 0,
+                "archive_count": 0,
+                "cover_rel_path": prev.cover_rel_path if prev.cover_manual else None,
+                "dir_mtime": mtime,
+            }
         if not rel and not images and (subdirs or archives):
             return None
 

@@ -1,10 +1,12 @@
 """注册外站适配器。"""
 
 from app.config import Settings, get_settings
+from app.services.download.jm_adapter import JmAdapter
 from app.services.download.wnacg import WnacgAdapter
 
-_ADAPTERS: dict[str, type[WnacgAdapter]] = {
+_ADAPTERS = {
     WnacgAdapter.source_id: WnacgAdapter,
+    JmAdapter.source_id: JmAdapter,
 }
 
 

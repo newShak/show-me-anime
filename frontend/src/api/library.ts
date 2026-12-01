@@ -1,14 +1,19 @@
 import { http } from './http'
-import type { NodeItem } from '@/types/node'
+import type { NodeItem, RecentViewItem } from '@/types/node'
 
 export type FavoriteToggleResult = { node_id: number; favorited: boolean }
 export type FavoritesPage = { total: number; items: NodeItem[] }
 
 export const fetchRecentViewed = (limit?: number) =>
-  http.get<NodeItem[]>('/library/recent', { params: limit != null ? { limit } : {} })
+  http.get<RecentViewItem[]>('/library/recent', { params: limit != null ? { limit } : {} })
 
 const recentTouchAt = new Map<number, number>()
 const RECENT_TOUCH_MS = 3000
+
+export const touchAlbumView = (node: { id: number; node_type: string }) => {
+  if (node.node_type !== 'album') return
+  touchRecentView(node.id)
+}
 
 export const touchRecentView = (nodeId: number) => {
   const now = Date.now()

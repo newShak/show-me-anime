@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import constants
 from app.config import Settings, get_settings
-from app.db.models import Node, NodeTag, ReadProgress, RecentView, Favorite
+from app.db.models import Collection, CollectionChapter, Node, NodeTag, ReadProgress, RecentView, Favorite
 from app.services.search import remove_node_search
 
 logger = logging.getLogger(__name__)
@@ -47,6 +47,11 @@ def purge_nodes_index(db: Session, nodes: list[Node]) -> int:
         return 0
     ordered = sorted(nodes, key=lambda n: n.path.count("/"), reverse=True)
     ids = [n.id for n in ordered]
+    db.query(CollectionChapter).filter(CollectionChapter.node_id.in_(ids)).delete(synchronize_session=False)
+    db.query(Collection).filter(Collection.cover_node_id.in_(ids)).update(
+        {Collection.cover_node_id: None},
+        synchronize_session=False,
+    )
     db.query(NodeTag).filter(NodeTag.node_id.in_(ids)).delete(synchronize_session=False)
     db.query(ReadProgress).filter(ReadProgress.node_id.in_(ids)).delete(synchronize_session=False)
     db.query(RecentView).filter(RecentView.node_id.in_(ids)).delete(synchronize_session=False)

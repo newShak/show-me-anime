@@ -14,7 +14,9 @@
       <div class="links">
         <router-link to="/" exact-active-class="active">首页</router-link>
         <a :class="{ active: isGallery }" href="#" @click.prevent="$router.push('/browse')">画廊</a>
-        <router-link to="/download" active-class="active">下载</router-link>
+        <a :class="{ active: isCollections }" href="#" @click.prevent="$router.push('/collections')">合集</a>
+        <router-link to="/download" active-class="active">wnacg</router-link>
+        <router-link to="/jm" active-class="active">JM</router-link>
         <a :class="{ active: isAdmin }" href="#" @click.prevent="$router.push('/admin/settings')">管理</a>
       </div>
       <el-switch
@@ -40,7 +42,14 @@
       <div class="mobile-menu">
         <router-link to="/" class="mobile-link" exact-active-class="active" @click="menuOpen = false">首页</router-link>
         <router-link to="/browse" class="mobile-link" active-class="active" @click="menuOpen = false">画廊</router-link>
-        <router-link to="/download" class="mobile-link" active-class="active" @click="menuOpen = false">下载</router-link>
+        <router-link
+          to="/collections"
+          class="mobile-link"
+          :class="{ active: isCollections }"
+          @click="menuOpen = false"
+        >合集</router-link>
+        <router-link to="/download" class="mobile-link" active-class="active" @click="menuOpen = false">wnacg</router-link>
+        <router-link to="/jm" class="mobile-link" active-class="active" @click="menuOpen = false">JM</router-link>
         <router-link to="/admin/settings" class="mobile-link" active-class="active" @click="menuOpen = false">管理</router-link>
         <div class="mobile-theme">
           <span>主题</span>
@@ -70,6 +79,7 @@ const route = useRoute()
 const { isMobile } = useBreakpoint()
 
 const isGallery = computed(() => route.path.startsWith('/browse') || route.path === '/search')
+const isCollections = computed(() => route.path.startsWith('/collections'))
 const isAdmin = computed(() => route.path.startsWith('/admin'))
 
 const theme = ref<ThemeMode>(getTheme())

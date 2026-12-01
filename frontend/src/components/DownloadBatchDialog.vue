@@ -56,7 +56,7 @@ const props = defineProps<{ items: RemoteAlbum[] }>()
 const visible = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ submitted: [] }>()
 
-const defaultParentPath = () => getDownloadParentPath() || 'imports/wnacg'
+const defaultParentPath = () => getDownloadParentPath() || 'imports'
 const parentPath = ref(defaultParentPath())
 const submitting = ref(false)
 

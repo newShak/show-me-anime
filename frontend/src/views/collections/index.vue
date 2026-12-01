@@ -1,0 +1,148 @@
+<template>
+  <div class="page">
+    <header class="head">
+      <h1>合集</h1>
+      <el-button type="primary" @click="onCreate">新建合集</el-button>
+    </header>
+    <el-skeleton v-if="loading" :rows="4" animated />
+    <div v-else-if="items.length" class="grid">
+      <article v-for="item in items" :key="item.id" class="card" @click="open(item.id)">
+        <div class="cover-wrap">
+          <LazyCover
+            v-if="item.cover_node_id && item.cover_rel_path"
+            :src="coverThumbUrl(item.cover_node_id, item.cover_rel_path)"
+          />
+          <div v-else class="placeholder">无封面</div>
+        </div>
+        <div class="meta">
+          <div class="name">{{ item.name }}</div>
+          <div class="sub">{{ item.chapter_count }} 话 · {{ item.image_count }} 张</div>
+        </div>
+        <div class="actions">
+          <el-button text size="small" @click.stop="onEdit(item.id)">编辑</el-button>
+          <el-button text size="small" type="danger" @click.stop="onDelete(item)">删除</el-button>
+        </div>
+      </article>
+    </div>
+    <el-empty v-else description="还没有合集" />
+    <CollectionEditDialog v-model="editOpen" :detail="editing" @saved="load" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import CollectionEditDialog from '@/components/CollectionEditDialog.vue'
+import LazyCover from '@/components/LazyCover.vue'
+import { createCollection, deleteCollection, fetchCollection, fetchCollections } from '@/api/collections'
+import { apiErrorMessage } from '@/api/http'
+import { coverThumbUrl } from '@/api/nodes'
+import type { CollectionDetail, CollectionSummary } from '@/types/collection'
+
+const router = useRouter()
+const items = ref<CollectionSummary[]>([])
+const loading = ref(false)
+const editOpen = ref(false)
+const editing = ref<CollectionDetail | null>(null)
+
+const load = async () => {
+  loading.value = true
+  try {
+    items.value = (await fetchCollections()).data
+  } catch (err) {
+    ElMessage.error(apiErrorMessage(err, '合集加载失败'))
+  } finally {
+    loading.value = false
+  }
+}
+
+const open = (id: number) => router.push(`/collections/${id}`)
+
+const onCreate = async () => {
+  try {
+    const { value } = await ElMessageBox.prompt('合集名称', '新建合集', {
+      inputPattern: /\S+/,
+      inputErrorMessage: '名称不能为空',
+    })
+    await createCollection(value.trim())
+    await load()
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return
+    ElMessage.error(apiErrorMessage(err, '创建失败'))
+  }
+}
+
+const onEdit = async (id: number) => {
+  editing.value = (await fetchCollection(id)).data
+  editOpen.value = true
+}
+
+const onDelete = async (item: CollectionSummary) => {
+  try {
+    await ElMessageBox.confirm(`删除合集「${item.name}」？相册文件会保留。`, '删除合集', {
+      type: 'warning',
+    })
+    await deleteCollection(item.id)
+    await load()
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return
+    ElMessage.error(apiErrorMessage(err, '删除失败'))
+  }
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.page {
+  padding: 24px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.head h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--grid-card-min), 180px), 1fr));
+  gap: 16px;
+}
+.card {
+  cursor: pointer;
+  border-radius: 12px;
+  background: var(--app-card-bg, transparent);
+}
+.cover-wrap :deep(.cover),
+.placeholder {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--app-cover-bg);
+}
+.placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--app-text-muted);
+}
+.meta {
+  padding: 8px 2px 0;
+}
+.name {
+  font-weight: 600;
+}
+.sub {
+  color: var(--app-text-muted);
+  font-size: 13px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+</style>

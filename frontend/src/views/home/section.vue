@@ -1,7 +1,7 @@
 <template>
   <div class="section-page">
     <header class="head">
-      <el-button text class="back" @click="$router.push('/')">← 返回首页</el-button>
+      <el-button text class="back" @click="goBack">← 返回</el-button>
       <h1>{{ title }}</h1>
       <span v-if="total" class="count">共 {{ total }} 个</span>
     </header>
@@ -37,7 +37,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AlbumGrid from '@/components/AlbumGrid.vue'
-import { fetchFavorites, touchRecentView, toggleFavorite as apiToggleFavorite } from '@/api/library'
+import { fetchFavorites, touchAlbumView, toggleFavorite as apiToggleFavorite } from '@/api/library'
 import { fetchRecentViewed } from '@/composables/useRecentView'
 import { useNodeGridMeta } from '@/composables/useNodeGridMeta'
 import { FAVORITES_PAGE_SIZE } from '@/constants/home'
@@ -48,6 +48,11 @@ type SectionKind = 'viewed' | 'favorites'
 const route = useRoute()
 const router = useRouter()
 const kind = computed(() => route.meta.section as SectionKind)
+
+const goBack = () => {
+  if (window.history.state?.back) router.back()
+  else router.push('/browse')
+}
 
 const title = computed(() => {
   if (kind.value === 'viewed') return '最近浏览'
@@ -88,7 +93,7 @@ const load = async () => {
 }
 
 const openNode = (node: NodeItem) => {
-  touchRecentView(node.id)
+  touchAlbumView(node)
   router.push(`/browse/${node.id}`)
 }
 

@@ -39,7 +39,7 @@ import ScrollViewer from '@/components/ScrollViewer.vue'
 import { resolveReaderMode, saveReaderMode } from '@/composables/useReaderMode'
 import { getStoredReaderFit, saveReaderFit } from '@/composables/useReaderFit'
 import { fetchFavoriteIds, toggleFavorite } from '@/composables/useFavorites'
-import { touchRecentView } from '@/composables/useRecentView'
+import { touchAlbumView } from '@/composables/useRecentView'
 import { fetchNode, fetchNodeImages, fetchProgress, saveProgress } from '@/api/nodes'
 import type { ReaderFitMode, ReaderMode } from '@/types/reader'
 
@@ -82,7 +82,7 @@ const load = async () => {
   page.value = Math.min(Math.max(initial, 0), Math.max(total.value - 1, 0))
   mode.value = resolveReaderMode(route.query.mode as string | undefined)
   ready.value = true
-  touchRecentView(id)
+  touchAlbumView(nodeRes.data)
 }
 
 const syncRoute = () => {

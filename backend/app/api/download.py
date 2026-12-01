@@ -32,6 +32,7 @@ from app.services.download.jobs import (
     cancel_download_job,
     create_download_job,
     create_download_jobs_batch,
+    default_parent_rel_path,
     default_target_rel_path,
     delete_download_record,
     get_job,
@@ -42,7 +43,6 @@ from app.services.download.jobs import (
     resume_download_job,
     retry_all_failed_download_jobs,
     retry_download_job,
-    _safe_rel_path,
 )
 from app.services.download.records import count_failed_records, list_records
 from app.services.download.registry import get_adapter, list_sources
@@ -238,10 +238,12 @@ def download_detail(
         detail = adapter.get_detail(id)
     except KeyError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except NotImplementedError as exc:
         raise HTTPException(status_code=501, detail=str(exc)) from exc
     rel = default_target_rel_path(source, detail.title, detail.id, settings)
-    parent = _safe_rel_path(settings.download_default_subdir) or "imports/wnacg"
+    parent = default_parent_rel_path(settings)
     return RemoteDetailResponse(
         source=detail.source,
         id=detail.id,

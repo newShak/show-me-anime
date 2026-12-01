@@ -27,7 +27,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AlbumGrid from '@/components/AlbumGrid.vue'
 import { fetchRecentNodes } from '@/api/nodes'
-import { fetchFavorites, touchRecentView } from '@/api/library'
+import { fetchFavorites, touchAlbumView } from '@/api/library'
 import { fetchRecentViewed } from '@/composables/useRecentView'
 import { toggleFavorite } from '@/composables/useFavorites'
 import { useNodeGridMeta } from '@/composables/useNodeGridMeta'
@@ -94,7 +94,7 @@ const load = async () => {
 }
 
 const openNode = (node: NodeItem) => {
-  touchRecentView(node.id)
+  touchAlbumView(node)
   router.push(`/browse/${node.id}`)
 }
 

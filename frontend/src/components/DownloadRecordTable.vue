@@ -24,6 +24,11 @@
       </div>
     </div>
     <el-table v-loading="loading" :data="items" :size="isFullscreen ? 'default' : 'small'" stripe empty-text="暂无记录">
+      <el-table-column label="来源" :width="isFullscreen ? 88 : 72" align="center">
+        <template #default="{ row }">
+          <el-tag size="small" :type="row.source === 'jm' ? 'warning' : 'info'">{{ sourceLabel(row.source) }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="标题" :min-width="isFullscreen ? 200 : 120" show-overflow-tooltip>
         <template #default="{ row }">{{ row.title }}</template>
       </el-table-column>
@@ -172,6 +177,8 @@ const progressStatus = (row: DownloadRecord) => {
   if (row.status === 'done') return 'success'
   return undefined
 }
+
+const sourceLabel = (source: string) => ({ wnacg: 'wnacg', jm: 'JM' })[source] ?? source
 
 const statusLabel = (status: string) => {
   const map: Record<string, string> = {

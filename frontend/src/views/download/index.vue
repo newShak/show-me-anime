@@ -2,7 +2,7 @@
   <div class="download-page">
     <header class="head">
       <div>
-        <h1>外站下载</h1>
+        <h1>下载</h1>
         <p class="sub">
           {{ mode === 'search' ? '搜索预览后下载到画廊目录' : '浏览站点首页与分类' }}
           <el-tag v-if="mockMode" size="small" type="info">Mock 模式</el-tag>

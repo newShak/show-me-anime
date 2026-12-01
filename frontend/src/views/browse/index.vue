@@ -87,6 +87,14 @@
               <el-button
                 text
                 size="small"
+                :disabled="!selectedIds.length"
+                @click="openJoin(orderedSelectedIds)"
+              >
+                加入合集{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
+              </el-button>
+              <el-button
+                text
+                size="small"
                 type="danger"
                 :disabled="!selectedIds.length"
                 :loading="deleting"
@@ -116,9 +124,17 @@
                   </el-tag>
                 </div>
               </div>
-              <div v-if="currentNode" class="head-actions">
+              <div class="head-actions">
+                <el-button text @click="router.push('/recent-viewed')">
+                  <el-icon><Clock /></el-icon>
+                  历史记录
+                </el-button>
+                <el-button text @click="router.push('/favorites')">
+                  <el-icon><Star /></el-icon>
+                  收藏夹
+                </el-button>
                 <el-button
-                  v-if="canFavoriteCurrent"
+                  v-if="currentNode && canFavoriteCurrent"
                   text
                   :type="isCurrentFavorite ? 'warning' : undefined"
                   @click="onToggleCurrentFavorite"
@@ -126,8 +142,8 @@
                   <el-icon><StarFilled v-if="isCurrentFavorite" /><Star v-else /></el-icon>
                   {{ isCurrentFavorite ? '已收藏' : '收藏' }}
                 </el-button>
-                <el-button text @click="openEdit(currentNode)">编辑</el-button>
-                <el-button v-if="isAlbumView && images.length" type="primary" round @click="startRead">
+                <el-button v-if="currentNode" text @click="openEdit(currentNode)">编辑</el-button>
+                <el-button v-if="currentNode && isAlbumView && images.length" type="primary" round @click="startRead">
                   阅读
                 </el-button>
               </div>
@@ -182,6 +198,7 @@
                 @add-tags="(node) => openTagPicker([node.id])"
                 @tag-click="onGridTagClick"
                 @move="(node) => openMovePicker([node.id])"
+                @join-collection="(node) => openJoin([node.id])"
                 @delete="onDeleteNode"
               />
             </template>
@@ -204,6 +221,7 @@
                   @add-tags="(node) => openTagPicker([node.id])"
                   @tag-click="onGridTagClick"
                   @move="(node) => openMovePicker([node.id])"
+                  @join-collection="(node) => openJoin([node.id])"
                   @delete="onDeleteNode"
                 />
               </KeepAlive>
@@ -214,6 +232,7 @@
     </div>
 
     <NodeEditDialog v-model="editOpen" :node="editNode" @saved="onEditSaved" @closed="editNode = null" />
+    <CollectionJoinDialog v-model="joinOpen" :node-ids="joinNodeIds" />
 
     <TagPickerDialog
       v-model="tagPickerOpen"
@@ -242,10 +261,11 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Star, StarFilled } from '@element-plus/icons-vue'
+import { Clock, Star, StarFilled } from '@element-plus/icons-vue'
 import SearchBar from '@/components/SearchBar.vue'
 import TagSelect from '@/components/TagSelect.vue'
 import AlbumGrid from '@/components/AlbumGrid.vue'
+import CollectionJoinDialog from '@/components/CollectionJoinDialog.vue'
 import BreadcrumbNav from '@/components/BreadcrumbNav.vue'
 import ImageGrid from '@/components/ImageGrid.vue'
 import NodeTree from '@/components/NodeTree.vue'
@@ -280,7 +300,7 @@ import {
 import { apiErrorMessage } from '@/api/http'
 import { addSearchHistory, type SearchHistoryItem } from '@/composables/useSearchHistory'
 import { fetchFavoriteIds, toggleFavorite } from '@/composables/useFavorites'
-import { touchRecentView } from '@/composables/useRecentView'
+import { touchAlbumView } from '@/composables/useRecentView'
 import {
   TAG_SEARCH_SCOPE_OPTIONS,
   useTagSearchNavigate,
@@ -302,6 +322,16 @@ const editOpen = ref(false)
 const editNode = ref<NodeItem | null>(null)
 const selectMode = ref(false)
 const selectedIds = ref<number[]>([])
+const joinOpen = ref(false)
+const joinNodeIds = ref<number[]>([])
+const orderedSelectedIds = computed(() => {
+  const picked = new Set(selectedIds.value)
+  return nodes.value.filter((node) => picked.has(node.id)).map((node) => node.id)
+})
+const openJoin = (ids: number[]) => {
+  joinNodeIds.value = ids
+  joinOpen.value = true
+}
 const deleting = ref(false)
 const mkdirLoading = ref(false)
 const treeKey = ref(0)
@@ -857,6 +887,7 @@ const loadView = async (id: number | null) => {
   else if (cached) await applyScrollY(scrollTarget!)
 
   if (cached && id != null) {
+    if (currentNode.value) touchAlbumView(currentNode.value)
     loadViewMeta(currentNode.value, true)
     if (scrollTarget != null) await finishScrollRestore(id, scrollTarget)
     void revalidateView(id, seq, sort, scrollTarget)
@@ -880,6 +911,7 @@ const loadView = async (id: number | null) => {
 
   const node = nodeRes.data
   currentNode.value = node
+  touchAlbumView(node)
 
   if (node.node_type === 'container') {
     await applyNodes(childrenRes.data, seq)
@@ -961,8 +993,7 @@ const startRead = async () => {
   }
 }
 
-watch(nodeId, (id, prev) => {
-  if (id != null && id !== prev) touchRecentView(id)
+watch(nodeId, (id) => {
   void loadView(id)
 }, { immediate: true })
 
@@ -975,6 +1006,7 @@ onMounted(async () => {
 
 <style scoped>
 .browse {
+  --dock-size: 160px;
   min-height: calc(100vh - var(--app-nav-height));
   min-height: calc(100dvh - var(--app-nav-height));
 }
@@ -1040,40 +1072,51 @@ onMounted(async () => {
 .content {
   flex: 1;
   overflow: auto;
-  padding: 40px var(--app-page-padding) 60px;
+  padding: 40px calc(var(--app-page-padding) + var(--dock-size)) 60px var(--app-page-padding);
   position: relative;
 }
 
 .float-bar {
   position: fixed;
-  top: 60px;
-  right: 24px;
+  top: calc(var(--app-nav-height) + 16px);
+  right: 12px;
   z-index: 200;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 2px;
-  padding: 4px 8px;
+  width: 136px;
+  max-height: calc(100dvh - var(--app-nav-height) - 32px);
+  overflow: auto;
+  padding: 8px;
   background: color-mix(in srgb, var(--app-surface) 92%, transparent);
   border: 1px solid var(--app-border);
-  border-radius: 999px;
+  border-radius: 16px;
   box-shadow: var(--app-card-shadow-hover);
   backdrop-filter: blur(12px);
 }
 
+.float-bar :deep(.el-button) {
+  width: 100%;
+  margin: 0;
+  justify-content: center;
+}
+
+.float-bar :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .float-divider {
-  width: 1px;
-  height: 16px;
-  margin: 0 2px;
+  width: auto;
+  height: 1px;
+  margin: 4px 2px;
   background: var(--app-border);
   flex-shrink: 0;
 }
 
-.sort-select {
-  width: 108px;
-}
-
+.sort-select,
 .tag-scope-select {
-  width: 112px;
+  width: 100%;
 }
 
 .tag-scope-select :deep(.el-select__wrapper) {
@@ -1132,8 +1175,10 @@ h1 {
 .head-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 .page-head :deep(.crumb) {
@@ -1172,20 +1217,8 @@ h1 {
 
 .browse.mobile .content {
   padding-top: 24px;
-  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-}
-
-.browse.mobile .float-bar {
-  top: auto;
-  right: auto;
-  left: 50%;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  max-width: calc(100vw - 24px);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  flex-wrap: nowrap;
-  border-radius: 12px;
+  padding-right: calc(var(--app-page-padding) + var(--dock-size));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (max-width: 767px) {
@@ -1212,8 +1245,5 @@ h1 {
     width: 100% !important;
   }
 
-  .float-bar :deep(.el-button) {
-    flex-shrink: 0;
-  }
 }
 </style>

@@ -49,7 +49,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AlbumGrid from '@/components/AlbumGrid.vue'
 import { fetchRecentNodes } from '@/api/nodes'
-import { touchRecentView, toggleFavorite as apiToggleFavorite } from '@/api/library'
+import { touchAlbumView, toggleFavorite as apiToggleFavorite } from '@/api/library'
 import { useNodeGridMeta } from '@/composables/useNodeGridMeta'
 import {
   RECENT_ADDED_RANGE_OPTIONS,
@@ -178,7 +178,7 @@ const loadMoreGroup = async (date: string) => {
 }
 
 const openNode = (node: NodeItem) => {
-  touchRecentView(node.id)
+  touchAlbumView(node)
   router.push(`/browse/${node.id}`)
 }
 

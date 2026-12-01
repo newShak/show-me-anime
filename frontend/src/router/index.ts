@@ -24,8 +24,7 @@ const router = createRouter({
     },
     {
       path: '/recent-viewed',
-      component: () => import('@/views/home/section.vue'),
-      meta: { section: 'viewed' },
+      component: () => import('@/views/history/index.vue'),
     },
     {
       path: '/favorites',
@@ -34,9 +33,12 @@ const router = createRouter({
     },
     { path: '/browse', component: () => import('@/views/browse/index.vue') },
     { path: '/browse/:nodeId', component: () => import('@/views/browse/index.vue') },
+    { path: '/collections', component: () => import('@/views/collections/index.vue') },
+    { path: '/collections/:id', component: () => import('@/views/collections/detail.vue') },
     { path: '/reader/:nodeId', component: () => import('@/views/reader/index.vue') },
     { path: '/search', component: () => import('@/views/search/index.vue') },
     { path: '/download', component: () => import('@/views/download/index.vue') },
+    { path: '/jm', component: () => import('@/views/jm/index.vue') },
     {
       path: '/admin',
       component: () => import('@/views/admin/index.vue'),

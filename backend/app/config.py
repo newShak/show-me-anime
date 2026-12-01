@@ -46,9 +46,10 @@ class Settings(BaseSettings):
     port: int = Field(default=8000)
     download_proxy_enabled: bool = Field(default=False)
     download_proxy: str | None = Field(default=None)
-    download_default_subdir: str = Field(default="imports/wnacg")
+    download_default_subdir: str = Field(default="imports")
     download_use_mock: bool = Field(default=True)
     download_api_domain: str = Field(default="www.wn07.ru")
+    download_jm_api_domain: str = Field(default="www.cdngwc.net")
     download_preview_batch_size: int = Field(default=10, ge=1, le=50)
     download_concurrency: int = Field(default=2, ge=1, le=10)
     download_speed_limit_kbps: int = Field(default=0, ge=0, le=102400)
@@ -105,6 +106,7 @@ class Settings(BaseSettings):
             "download_default_subdir": self.download_default_subdir,
             "download_use_mock": self.download_use_mock,
             "download_api_domain": self.download_api_domain,
+            "download_jm_api_domain": self.download_jm_api_domain,
             "download_preview_batch_size": self.download_preview_batch_size,
             "download_concurrency": self.download_concurrency,
             "download_speed_limit_kbps": self.download_speed_limit_kbps,

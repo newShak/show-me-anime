@@ -1,8 +1,8 @@
 <template>
   <div class="download-settings">
     <el-card shadow="never" class="panel">
-      <template #header><span class="panel-title">外站下载</span></template>
-      <el-form v-if="form" label-width="120px" class="settings-form">
+      <template #header><span class="panel-title">下载</span></template>
+      <el-form v-if="form" ref="formRef" :model="form" :rules="rules" label-width="128px" class="settings-form">
         <el-form-item label="Mock 模式">
           <el-switch v-model="form.download_use_mock" />
           <span class="hint">开启后使用假数据，不访问 wnacg</span>
@@ -13,14 +13,21 @@
         <el-form-item label="代理地址">
           <el-input v-model="form.download_proxy" placeholder="http://127.0.0.1:7890" />
         </el-form-item>
-        <el-form-item label="API 域名">
+        <el-form-item label="wnacg域名" prop="download_api_domain">
           <el-input v-model="form.download_api_domain" placeholder="www.wn07.ru" />
+          <span class="hint">域名失效后到 <a href="https://wnlink.ru" target="_blank" rel="noopener">wnlink.ru</a> 获取</span>
         </el-form-item>
-        <el-form-item label="默认子目录">
-          <el-input v-model="form.download_default_subdir" placeholder="imports/wnacg" />
+        <el-form-item label="JM域名" prop="download_jm_api_domain">
+          <el-input v-model="form.download_jm_api_domain" placeholder="www.cdngwc.net" />
+          <span class="hint">
+            先用本次已连通的域名，再用这里填写的域名，最后自动获取最新接口域名。只填主机名，不要带 https://
+          </span>
+        </el-form-item>
+        <el-form-item label="默认子目录" prop="download_default_subdir">
+          <el-input v-model="form.download_default_subdir" placeholder="imports" />
           <span class="hint">相对画廊根目录，下载时预填保存路径</span>
         </el-form-item>
-        <el-form-item label="下载缓存目录">
+        <el-form-item label="下载缓存目录" prop="download_cache_dir">
           <el-input v-model="form.download_cache_dir" placeholder="/data/cache" />
           <span class="hint">下载与解压完成前的工作目录，完成后自动搬入画廊并清理</span>
         </el-form-item>
@@ -54,12 +61,29 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { fetchSettings, saveSettings } from '@/api/settings'
 import { clearDownloadCache, testDownloadProxy } from '@/api/download'
 import type { Settings } from '@/types/settings'
 
+const requiredText = (message: string) => ({
+  required: true,
+  validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+    if (value?.trim()) callback()
+    else callback(new Error(message))
+  },
+  trigger: 'blur',
+})
+
+const rules: FormRules = {
+  download_api_domain: [requiredText('请填写 wnacg 域名')],
+  download_jm_api_domain: [requiredText('请填写 JM 域名')],
+  download_default_subdir: [requiredText('请填写默认子目录')],
+  download_cache_dir: [requiredText('请填写下载缓存目录')],
+}
+
 const form = ref<Settings | null>(null)
+const formRef = ref<FormInstance>()
 const saving = ref(false)
 const testingProxy = ref(false)
 const clearingCache = ref(false)
@@ -71,6 +95,8 @@ const load = async () => {
 
 const onSave = async () => {
   if (!form.value) return
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return
   saving.value = true
   try {
     const { data } = await saveSettings({
@@ -79,6 +105,7 @@ const onSave = async () => {
       download_default_subdir: form.value.download_default_subdir,
       download_use_mock: form.value.download_use_mock,
       download_api_domain: form.value.download_api_domain,
+      download_jm_api_domain: form.value.download_jm_api_domain,
       download_preview_batch_size: form.value.download_preview_batch_size,
       download_concurrency: form.value.download_concurrency,
       download_speed_limit_kbps: form.value.download_speed_limit_kbps,
@@ -150,5 +177,9 @@ onMounted(load)
   font-size: 12px;
   color: var(--el-text-color-secondary);
   line-height: 1.4;
+}
+
+.hint a {
+  color: var(--el-color-primary);
 }
 </style>

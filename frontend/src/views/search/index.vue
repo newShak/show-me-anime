@@ -134,7 +134,7 @@ import { searchNodes } from '@/api/search'
 import { deleteNodes, fetchNodesProgress, moveNodes } from '@/api/nodes'
 import { batchAddNodeTags, fetchNodesTags, fetchTags, removeNodeTag } from '@/api/tags'
 import { fetchFavoriteIds, toggleFavorite } from '@/composables/useFavorites'
-import { touchRecentView } from '@/composables/useRecentView'
+import { touchAlbumView } from '@/composables/useRecentView'
 import {
   addSearchHistory,
   clearSearchHistory,
@@ -405,7 +405,7 @@ const onClearHistory = () => {
 }
 
 const openNode = (node: NodeItem) => {
-  touchRecentView(node.id)
+  touchAlbumView(node)
   router.push(`/browse/${node.id}`)
 }
 

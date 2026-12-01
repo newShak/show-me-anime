@@ -6,14 +6,15 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.db.models import Node
 from app.db.session import get_db
-from app.schemas.library import FavoriteToggleResponse, FavoritesResponse
+from app.schemas.library import FavoriteToggleResponse, FavoritesResponse, RecentViewItem
 from app.schemas.node import NodeResponse
 from app.services.library import (
     clear_favorites,
     clear_recent_views,
     list_favorite_ids,
     list_favorite_nodes,
-    list_recent_nodes,
+    list_recent_entries,
+    purge_non_album_recent_views,
     toggle_favorite,
     touch_recent_view,
     trim_recent_views,
@@ -22,14 +23,20 @@ from app.services.library import (
 router = APIRouter(prefix="/library", tags=["library"])
 
 
-@router.get("/recent", response_model=list[NodeResponse])
+@router.get("/recent", response_model=list[RecentViewItem])
 def get_recent_views(
     limit: int | None = None,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
-) -> list[Node]:
+) -> list[RecentViewItem]:
+    if purge_non_album_recent_views(db):
+        db.commit()
     cap = limit if limit is not None else settings.recent_view_limit
-    return list_recent_nodes(db, min(max(cap, 1), 100))
+    items: list[RecentViewItem] = []
+    for node, viewed_at, page_index in list_recent_entries(db, min(max(cap, 1), 100)):
+        base = NodeResponse.model_validate(node).model_dump()
+        items.append(RecentViewItem(**base, viewed_at=viewed_at, page_index=page_index))
+    return items
 
 
 @router.post("/recent/{node_id}", status_code=204)
@@ -41,6 +48,7 @@ def post_recent_view(
     if db.get(Node, node_id) is None:
         raise HTTPException(status_code=404, detail="node not found")
     touch_recent_view(db, node_id)
+    purge_non_album_recent_views(db)
     trim_recent_views(db, settings.recent_view_limit)
     db.commit()
 

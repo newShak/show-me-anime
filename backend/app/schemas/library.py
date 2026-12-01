@@ -10,6 +10,11 @@ class FavoriteToggleResponse(BaseModel):
     favorited: bool
 
 
+class RecentViewItem(NodeResponse):
+    viewed_at: float
+    page_index: int | None = None
+
+
 class FavoritesResponse(BaseModel):
     total: int
     items: list[NodeResponse]

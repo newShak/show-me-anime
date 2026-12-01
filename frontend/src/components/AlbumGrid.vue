@@ -16,6 +16,7 @@
       />
       <div class="cover-wrap">
         <span v-if="progressText(node)" class="progress-badge">{{ progressText(node) }}</span>
+        <span v-if="cornerText(node)" class="corner-badge">{{ cornerText(node) }}</span>
         <LazyCover
           v-if="node.cover_rel_path"
           :src="coverThumbUrl(node.id, node.cover_rel_path)"
@@ -50,6 +51,7 @@
         <div class="info">
           <div class="name">{{ node.name }}</div>
           <div class="sub">{{ subText(node) }}</div>
+          <div v-if="captionOf(node.id)" class="caption">{{ captionOf(node.id) }}</div>
         </div>
         <div v-if="tagsOf(node.id).length" class="tags">
           <el-tag
@@ -86,6 +88,7 @@
     >
       <button type="button" @click="pickMenu('edit')">编辑</button>
       <button type="button" @click="pickMenu('add-tags')">标签</button>
+      <button type="button" @click="pickMenu('join-collection')">加入合集</button>
       <button type="button" @click="pickMenu('move')">移动到…</button>
       <button type="button" class="danger" @click="pickMenu('delete')">删除</button>
     </div>
@@ -107,6 +110,8 @@ const props = withDefaults(
     selectedIds?: number[]
     nodeTags?: Record<number, TagItem[]>
     progressMap?: Record<number, number>
+    cornerMap?: Record<number, string>
+    captionMap?: Record<number, string>
     showMenu?: boolean
     showFavorite?: boolean
     favoriteIds?: number[]
@@ -119,6 +124,7 @@ const emit = defineEmits<{
   toggle: [id: number]
   edit: [node: NodeItem]
   'add-tags': [node: NodeItem]
+  'join-collection': [node: NodeItem]
   move: [node: NodeItem]
   delete: [node: NodeItem]
   'toggle-favorite': [node: NodeItem]
@@ -135,7 +141,7 @@ const tagsOf = (nodeId: number) => props.nodeTags?.[nodeId] ?? []
 const MENU_GAP = 4
 const VIEW_PAD = 8
 const MENU_EST_W = 120
-const MENU_EST_H = 160
+const MENU_EST_H = 192
 
 const menu = ref<{ node: NodeItem } | null>(null)
 const menuAnchor = ref<HTMLElement | null>(null)
@@ -241,10 +247,14 @@ const progressText = (node: NodeItem) => {
   return pct != null && pct > 0 ? `${pct}%` : ''
 }
 
+const cornerText = (node: NodeItem) => props.cornerMap?.[node.id] ?? ''
+const captionOf = (id: number) => props.captionMap?.[id] ?? ''
+
 const onMenu = (node: NodeItem, cmd: string) => {
   if (cmd === 'delete') emit('delete', node)
   else if (cmd === 'edit') emit('edit', node)
   else if (cmd === 'add-tags') emit('add-tags', node)
+  else if (cmd === 'join-collection') emit('join-collection', node)
   else if (cmd === 'move') emit('move', node)
 }
 
@@ -349,10 +359,10 @@ const subText = (node: NodeItem) => {
   pointer-events: none;
 }
 
-.progress-badge {
+.progress-badge,
+.corner-badge {
   position: absolute;
   top: 8px;
-  left: 8px;
   z-index: 4;
   padding: 2px 8px;
   border-radius: 999px;
@@ -363,6 +373,19 @@ const subText = (node: NodeItem) => {
   background: rgb(0 0 0 / 55%);
   backdrop-filter: blur(4px);
   pointer-events: none;
+}
+
+.progress-badge {
+  left: 8px;
+}
+
+.corner-badge {
+  right: 8px;
+}
+
+.cover-wrap:has(.corner-badge) .fav-btn {
+  top: auto;
+  bottom: 6px;
 }
 
 .cover-wrap :deep(.cover) {
@@ -406,7 +429,8 @@ const subText = (node: NodeItem) => {
   white-space: nowrap;
 }
 
-.sub {
+.sub,
+.caption {
   color: var(--app-text-muted);
   font-size: 13px;
   margin-top: 4px;

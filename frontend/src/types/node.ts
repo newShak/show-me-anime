@@ -80,6 +80,11 @@ export type ScanJob = {
   message: string | null
 }
 
+export type RecentViewItem = NodeItem & {
+  viewed_at: number
+  page_index: number | null
+}
+
 export type RecentNodesResult = {
   total: number
   items: NodeItem[]
