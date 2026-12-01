@@ -56,6 +56,17 @@ def _configure(client):
     ).status_code == 200
 
 
+def test_prompt_requires_series_not_author_only():
+    from app.services.ai_collections import AlbumFact, build_messages
+
+    album = AlbumFact(1, "示例", "a/b", "作者甲")
+    organize = build_messages("organize", [album], [], None)[0]["content"]
+    assert "同一系列" in organize
+    assert "不要因为作者相同" in organize
+    gather = build_messages("gather", [album], [], 3)[0]["content"]
+    assert "系列不同的不要加入" in gather
+
+
 def test_ai_settings_roundtrip(client):
     saved = client.put(
         "/api/settings",

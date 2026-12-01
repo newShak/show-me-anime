@@ -19,6 +19,9 @@ _SYSTEM = (
     "你只返回一个 JSON 对象，不要解释。"
     '格式为 {"assign":[{"collection_id":1,"node_ids":[2]}],"create":[{"name":"名称","node_ids":[3,4]}]}。'
     "只使用给定的相册 id 和合集 id。同一相册只出现一次。新建合集至少两本。没有把握的相册不要输出。"
+    "按作品内容分组：必须是同一部作品或同一系列，名称、路径或标签里的系列名、章节号要能对上。"
+    "可以是某作者的某一个系列。不要因为作者相同就把不同作品放进同一个合集。"
+    "不要新建只以作者名命名的合集。已有合集若只是作者名，也不要加入仅作者相同、内容不同的相册。"
 )
 
 
@@ -105,7 +108,10 @@ def build_messages(mode: str, albums: list[AlbumFact], facts: list[CollectionFac
     """拼出一轮分组请求。用户消息只含名称、路径和标签。"""
     system = _SYSTEM
     if mode == "gather":
-        system += f"这次只能把相册加入合集 {collection_id}。create 必须是空数组。不要使用其他 collection_id。"
+        system += (
+            f"这次只能把相册加入合集 {collection_id}。create 必须是空数组。不要使用其他 collection_id。"
+            "只加入和该合集已有章节属于同一系列的相册。作者相同但系列不同的不要加入。"
+        )
     if mode == "organize":
         collection_payload = [{"id": item.id, "name": item.name, "sample_names": list(item.sample_names)} for item in facts]
     else:
