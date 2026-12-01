@@ -6,6 +6,7 @@ import re
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from app.services.download.records import (
     record_to_job,
     update_record,
 )
+from app.services.download.jm_adapter import SOURCE_ID as JM_SOURCE_ID
 from app.services.download.registry import get_adapter
 from app.services.download.types import DownloadCancelled, DownloadJobState, RetryAllFailedResult, RetryJobResult
 from app.services.download.naming import album_folder_name
@@ -45,6 +47,10 @@ _spawned_ids: dict[str, list[str]] = {}
 _lock = threading.Lock()
 _run_sem: threading.Semaphore | None = None
 _run_sem_size = 0
+_jm_job_sem: threading.Semaphore | None = None
+_jm_job_sem_size = 0
+_jm_image_sem: threading.Semaphore | None = None
+_jm_image_sem_size = 0
 
 
 def _safe_rel_path(raw: str) -> str:
@@ -57,13 +63,42 @@ def _safe_rel_path(raw: str) -> str:
     return "/".join(parts)
 
 
+def _sized_semaphore(current: threading.Semaphore | None, current_size: int, size: int) -> tuple[threading.Semaphore, int]:
+    size = max(1, size)
+    if current is None or current_size != size:
+        return threading.Semaphore(size), size
+    return current, current_size
+
+
 def _run_semaphore() -> threading.Semaphore:
+    """wnacg 任务并发。图片请求另有 CDN 信号量，调高容易 503。"""
     global _run_sem, _run_sem_size
-    size = max(1, get_settings().download_concurrency)
-    if _run_sem is None or _run_sem_size != size:
-        _run_sem = threading.Semaphore(size)
-        _run_sem_size = size
+    _run_sem, _run_sem_size = _sized_semaphore(_run_sem, _run_sem_size, get_settings().download_concurrency)
     return _run_sem
+
+
+def _jm_image_limit() -> int:
+    return max(1, get_settings().download_jm_concurrency)
+
+
+def _jm_job_semaphore() -> threading.Semaphore:
+    """JM 任务并发，与 wnacg 分开。"""
+    global _jm_job_sem, _jm_job_sem_size
+    _jm_job_sem, _jm_job_sem_size = _sized_semaphore(_jm_job_sem, _jm_job_sem_size, _jm_image_limit())
+    return _jm_job_sem
+
+
+def _jm_image_semaphore() -> threading.Semaphore:
+    """同时进行的 JM 图片请求数。多话同时下时也共用这一上限。"""
+    global _jm_image_sem, _jm_image_sem_size
+    _jm_image_sem, _jm_image_sem_size = _sized_semaphore(_jm_image_sem, _jm_image_sem_size, _jm_image_limit())
+    return _jm_image_sem
+
+
+def _job_semaphore(source: str) -> threading.Semaphore:
+    if source == JM_SOURCE_ID:
+        return _jm_job_semaphore()
+    return _run_semaphore()
 
 
 _DB_LOCK_RETRIES = 12
@@ -645,7 +680,8 @@ def _take_force_overwrite(job_id: str) -> bool:
 
 
 def _run_job(job_id: str) -> None:
-    sem = _run_semaphore()
+    job = get_job(job_id)
+    sem = _job_semaphore(job.source if job else "")
     with _lock:
         _running_ids.add(job_id)
     acquired = False
@@ -809,33 +845,62 @@ def _write_fetched_images(
     job_id: str,
     overwrite: bool,
 ) -> int:
-    """按适配器逐张取图。JM 在这里还原打乱的内页，进度和跳过规则与直链图片一致。"""
+    """按适配器取图。JM 同时下载多张，张数由 download_jm_concurrency 限制，不占用 wnacg 并发。"""
     from app.services.download.transfer import SpeedLimiter
 
+    if total <= 0:
+        return 0
     settings = get_settings()
+    workers = min(total, _jm_image_limit())
     limiter = SpeedLimiter(settings.download_speed_limit_kbps)
-    fetched = skipped = done = 0
-    opener = getattr(adapter, "open_download_client", None)
-    with opener() if opener else nullcontext() as client:
-        for index in range(total):
+    image_sem = _jm_image_semaphore()
+    state_lock = threading.Lock()
+    stop = threading.Event()
+    failed: list[BaseException] = []
+    skipped = done = 0
+    logger.info("download pages job_id=%s total=%s concurrency=%s", job_id, total, workers)
+
+    def mark_done(count_skipped: bool) -> None:
+        nonlocal skipped, done
+        with state_lock:
+            if count_skipped:
+                skipped += 1
+            done += 1
+            current = done
+        _update(job_id, progress=5 + int(80 * current / total), message=f"下载 {current}/{total}")
+
+    def fetch_one(index: int, client) -> None:
+        if stop.is_set():
+            return
+        try:
             _check_cancel(job_id)
             if not overwrite and _page_file(dest_dir, index):
-                skipped += 1
-                done += 1
-                _update(job_id, progress=5 + int(80 * done / max(total, 1)), message=f"下载 {done}/{total}")
-                continue
+                mark_done(True)
+                return
             if not overwrite and _page_file(cache_dir, index):
-                done += 1
-                _update(job_id, progress=5 + int(80 * done / max(total, 1)), message=f"下载 {done}/{total}")
-                continue
-            data, media = adapter.fetch_download_file(album_id, index, client)
+                mark_done(False)
+                return
+            with image_sem:
+                if stop.is_set():
+                    return
+                _check_cancel(job_id)
+                data, media = adapter.fetch_download_file(album_id, index, client)
             ext = _guess_ext("", media)
-            name = f"{index + 1:03d}{ext}"
             limiter.wait(len(data))
-            (cache_dir / name).write_bytes(data)
-            fetched += 1
-            done += 1
-            _update(job_id, progress=5 + int(80 * done / max(total, 1)), message=f"下载 {done}/{total}")
+            (cache_dir / f"{index + 1:03d}{ext}").write_bytes(data)
+            mark_done(False)
+        except Exception as exc:
+            stop.set()
+            with state_lock:
+                if not failed:
+                    failed.append(exc)
+
+    opener = getattr(adapter, "open_download_client", None)
+    with opener() if opener else nullcontext() as client:
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="jm-page") as pool:
+            list(pool.map(lambda index: fetch_one(index, client), range(total)))
+    if failed:
+        raise failed[0]
     return skipped
 
 

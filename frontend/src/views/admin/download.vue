@@ -35,9 +35,13 @@
           <el-input-number v-model="form.download_preview_batch_size" :min="1" :max="50" />
           <span class="hint">详情页每次加载的预览图数量</span>
         </el-form-item>
-        <el-form-item label="并发下载数">
+        <el-form-item label="wnacg并发">
           <el-input-number v-model="form.download_concurrency" :min="1" :max="10" />
-          <span class="hint">同时进行的下载任务上限</span>
+          <span class="hint">wnacg 同时进行的任务数，以及图片请求并发。调高容易出现 503</span>
+        </el-form-item>
+        <el-form-item label="JM同时下载">
+          <el-input-number v-model="form.download_jm_concurrency" :min="1" :max="8" />
+          <span class="hint">JM 同时下载的图片张数，与 wnacg 分开。多话同时下载时也共用这个上限</span>
         </el-form-item>
         <el-form-item label="下载限速">
           <el-input-number v-model="form.download_speed_limit_kbps" :min="0" :max="102400" :step="512" />
@@ -108,6 +112,7 @@ const onSave = async () => {
       download_jm_api_domain: form.value.download_jm_api_domain,
       download_preview_batch_size: form.value.download_preview_batch_size,
       download_concurrency: form.value.download_concurrency,
+      download_jm_concurrency: form.value.download_jm_concurrency,
       download_speed_limit_kbps: form.value.download_speed_limit_kbps,
       download_cache_dir: form.value.download_cache_dir,
     })

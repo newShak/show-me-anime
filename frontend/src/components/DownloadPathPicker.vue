@@ -104,6 +104,8 @@ const isDirNode = (item: NodeItem) =>
   item.source_type !== 'zip' &&
   (item.node_type === 'container' || item.subdir_count > 0 || item.archive_count > 0)
 
+const DIRECTORY_NODE_TYPES = ['container', 'both']
+
 const treeProps = {
   label: 'name',
   isLeaf: (data: NodeItem) => data.subdir_count === 0 && data.archive_count === 0,
@@ -146,7 +148,7 @@ const runSearch = async (q: string) => {
   }
   searchLoading.value = true
   try {
-    const { data } = await searchNodes({ q: text, limit: 30 })
+    const { data } = await searchNodes({ q: text, limit: 30, nodeTypes: DIRECTORY_NODE_TYPES })
     searchResults.value = data.items.filter(isDirNode)
     for (const item of searchResults.value) pathMap.value[item.id] = item.path
   } catch {
@@ -179,7 +181,7 @@ const restoreSelection = async (path: string) => {
   if (!path) return
   try {
     const name = path.split('/').pop() || path
-    const { data } = await searchNodes({ q: name, limit: 50 })
+    const { data } = await searchNodes({ q: name, limit: 50, nodeTypes: DIRECTORY_NODE_TYPES })
     const match = data.items.find((item) => item.path === path && isDirNode(item))
     if (!match) return
     pathMap.value[match.id] = match.path

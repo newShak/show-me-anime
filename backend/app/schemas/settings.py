@@ -32,6 +32,7 @@ class SettingsResponse(BaseModel):
     download_jm_api_domain: str = "www.cdngwc.net"
     download_preview_batch_size: int = 10
     download_concurrency: int = 2
+    download_jm_concurrency: int = 4
     download_speed_limit_kbps: int = 0
     download_cache_dir: str = "/data/cache"
 
@@ -57,6 +58,7 @@ class SettingsUpdate(BaseModel):
     download_jm_api_domain: str | None = None
     download_preview_batch_size: int | None = Field(default=None, ge=1, le=50)
     download_concurrency: int | None = Field(default=None, ge=1, le=10)
+    download_jm_concurrency: int | None = Field(default=None, ge=1, le=8)
     download_speed_limit_kbps: int | None = Field(default=None, ge=0, le=102400)
     download_cache_dir: str | None = None
 

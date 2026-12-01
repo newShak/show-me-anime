@@ -36,6 +36,9 @@
           <el-button :disabled="!selectedNodeIds.length" @click="openMovePicker(selectedNodeIds)">
             移动{{ selectedNodeIds.length ? ` (${selectedNodeIds.length})` : '' }}
           </el-button>
+          <el-button :disabled="!selectedNodeIds.length" @click="openJoin(orderedSelectedIds)">
+            加入合集{{ selectedNodeIds.length ? ` (${selectedNodeIds.length})` : '' }}
+          </el-button>
           <el-button type="danger" :disabled="!selectedNodeIds.length" :loading="deleting" @click="onBatchDelete">
             删除{{ selectedNodeIds.length ? ` (${selectedNodeIds.length})` : '' }}
           </el-button>
@@ -82,6 +85,7 @@
           @add-tags="(node) => openTagPicker([node.id])"
           @tag-click="onGridTagClick"
           @move="(node) => openMovePicker([node.id])"
+          @join-collection="(node) => openJoin([node.id])"
           @delete="onDeleteNode"
         />
         <div ref="sentinelRef" class="sentinel">
@@ -109,6 +113,8 @@
       @tag-created="onTagCreated"
     />
 
+    <CollectionJoinDialog v-model="joinOpen" :node-ids="joinNodeIds" />
+
     <NodeMoveDialog
       v-model="movePickerOpen"
       :title="movePickerTitle"
@@ -127,6 +133,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import SearchBar from '@/components/SearchBar.vue'
 import TagSelect from '@/components/TagSelect.vue'
 import AlbumGrid from '@/components/AlbumGrid.vue'
+import CollectionJoinDialog from '@/components/CollectionJoinDialog.vue'
 import NodeEditDialog from '@/components/NodeEditDialog.vue'
 import NodeMoveDialog from '@/components/NodeMoveDialog.vue'
 import TagPickerDialog from '@/components/TagPickerDialog.vue'
@@ -179,6 +186,16 @@ const moving = ref(false)
 const selectMode = ref(false)
 const selectedNodeIds = ref<number[]>([])
 const deleting = ref(false)
+const joinOpen = ref(false)
+const joinNodeIds = ref<number[]>([])
+const orderedSelectedIds = computed(() => {
+  const picked = new Set(selectedNodeIds.value)
+  return items.value.filter((node) => picked.has(node.id)).map((node) => node.id)
+})
+const openJoin = (ids: number[]) => {
+  joinNodeIds.value = ids
+  joinOpen.value = true
+}
 
 const allSelected = computed(
   () => items.value.length > 0 && selectedNodeIds.value.length === items.value.length,

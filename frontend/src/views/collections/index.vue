@@ -114,16 +114,26 @@ onMounted(load)
   gap: 16px;
 }
 .card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   cursor: pointer;
-  border-radius: 12px;
-  background: var(--app-card-bg, transparent);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  box-shadow: var(--app-card-shadow);
+}
+.card:hover {
+  box-shadow: var(--app-card-shadow-hover);
+}
+.cover-wrap {
+  background: var(--app-cover-bg);
 }
 .cover-wrap :deep(.cover),
 .placeholder {
   width: 100%;
   aspect-ratio: 3 / 4;
   object-fit: cover;
-  border-radius: 8px;
   background: var(--app-cover-bg);
 }
 .placeholder {
@@ -132,17 +142,24 @@ onMounted(load)
   color: var(--app-text-muted);
 }
 .meta {
-  padding: 8px 2px 0;
+  padding: 12px 12px 0;
 }
 .name {
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sub {
+  margin-top: 4px;
   color: var(--app-text-muted);
   font-size: 13px;
 }
 .actions {
   display: flex;
   justify-content: flex-end;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--app-border);
 }
 </style>

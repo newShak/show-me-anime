@@ -16,13 +16,22 @@
 
       <el-empty v-if="!detail.chapters.length" description="合集里还没有章节" />
       <template v-else>
+        <p class="drag-hint">按住章节拖动可调整顺序</p>
         <div class="chapters">
           <article
             v-for="(chapter, index) in detail.chapters"
             :key="chapter.node_id"
             class="chapter"
-            :class="{ active: chapter.node_id === activeId }"
-            @click="selectChapter(chapter.node_id)"
+            :class="{
+              active: chapter.node_id === activeId,
+              dragging: dragFrom === index,
+              over: dragOver === index && dragFrom !== index,
+            }"
+            :data-chapter-index="index"
+            @pointerdown="onChapterPointerDown(index, $event)"
+            @pointermove="onChapterPointerMove"
+            @pointerup="onChapterPointerUp"
+            @pointercancel="onChapterPointerUp"
           >
             <LazyCover
               v-if="chapter.cover_rel_path"
@@ -35,13 +44,6 @@
             </div>
             <div class="chapter-actions" @click.stop>
               <el-button text size="small" @click="readChapter(chapter.node_id)">阅读</el-button>
-              <el-button text size="small" :disabled="index === 0" @click="moveChapter(index, -1)">上移</el-button>
-              <el-button
-                text
-                size="small"
-                :disabled="index === detail.chapters.length - 1"
-                @click="moveChapter(index, 1)"
-              >下移</el-button>
               <el-button text size="small" type="danger" @click="removeChapter(chapter.node_id)">移出</el-button>
             </div>
           </article>
@@ -90,7 +92,12 @@ const editOpen = ref(false)
 const activeId = ref<number | null>(null)
 const images = ref<ImageItem[]>([])
 const visibleCount = ref(PREVIEW_PAGE)
+const dragFrom = ref<number | null>(null)
+const dragOver = ref<number | null>(null)
 let previewSeq = 0
+let dragMoved = false
+let dragOriginX = 0
+let dragOriginY = 0
 
 const collectionId = computed(() => Number(route.params.id))
 const activeChapter = computed(() => detail.value?.chapters.find((item) => item.node_id === activeId.value))
@@ -129,12 +136,59 @@ const selectChapter = async (nodeId: number) => {
   images.value = data.items
 }
 
-const moveChapter = async (index: number, delta: -1 | 1) => {
-  if (!detail.value) return
-  const ids = detail.value.chapters.map((item) => item.node_id)
-  const next = index + delta
-  ;[ids[index], ids[next]] = [ids[next], ids[index]]
-  detail.value = (await reorderCollectionChapters(detail.value.id, ids)).data
+const reorderTo = async (from: number, to: number) => {
+  if (!detail.value || from === to) return
+  const chapters = [...detail.value.chapters]
+  const [moved] = chapters.splice(from, 1)
+  chapters.splice(to, 0, moved)
+  const previous = detail.value
+  detail.value = { ...detail.value, chapters }
+  try {
+    detail.value = (await reorderCollectionChapters(previous.id, chapters.map((item) => item.node_id))).data
+  } catch (err) {
+    detail.value = previous
+    ElMessage.error(apiErrorMessage(err, '排序失败'))
+  }
+}
+
+const onChapterPointerDown = (index: number, event: PointerEvent) => {
+  if ((event.target as HTMLElement).closest('button')) return
+  dragFrom.value = index
+  dragOver.value = index
+  dragMoved = false
+  dragOriginX = event.clientX
+  dragOriginY = event.clientY
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+}
+
+const onChapterPointerMove = (event: PointerEvent) => {
+  if (dragFrom.value == null) return
+  if (Math.abs(event.clientX - dragOriginX) > 4 || Math.abs(event.clientY - dragOriginY) > 4) {
+    dragMoved = true
+    event.preventDefault()
+  }
+  const card = (event.target as HTMLElement).ownerDocument
+    .elementFromPoint(event.clientX, event.clientY)
+    ?.closest<HTMLElement>('[data-chapter-index]')
+  if (!card) return
+  const index = Number(card.dataset.chapterIndex)
+  if (!Number.isNaN(index)) dragOver.value = index
+}
+
+const onChapterPointerUp = async () => {
+  const from = dragFrom.value
+  const to = dragOver.value
+  const moved = dragMoved
+  dragFrom.value = null
+  dragOver.value = null
+  if (from == null || !detail.value) return
+  if (!moved) {
+    const chapter = detail.value.chapters[from]
+    if (chapter) await selectChapter(chapter.node_id)
+    return
+  }
+  if (to == null) return
+  await reorderTo(from, to)
 }
 
 const removeChapter = async (nodeId: number) => {
@@ -224,6 +278,11 @@ watch(collectionId, load, { immediate: true })
   margin: 4px 0 0;
   color: var(--app-text-muted);
 }
+.drag-hint {
+  margin: 0 0 8px;
+  color: var(--app-text-muted);
+  font-size: 12px;
+}
 .chapters {
   display: flex;
   gap: 12px;
@@ -232,10 +291,19 @@ watch(collectionId, load, { immediate: true })
 }
 .chapter {
   flex: 0 0 160px;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: pan-x;
   border: 2px solid transparent;
   border-radius: 12px;
   padding: 8px;
+  user-select: none;
+}
+.chapter.dragging {
+  opacity: 0.45;
+  touch-action: none;
+}
+.chapter.over {
+  border-color: var(--el-color-primary);
 }
 .chapter.active {
   border-color: var(--el-color-primary);

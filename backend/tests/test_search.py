@@ -21,6 +21,24 @@ def test_search_by_folder_name(client, gallery):
     assert any("comic" in item["name"].lower() or "comic" in item["path"].lower() for item in body["items"])
 
 
+def test_search_node_types_returns_directories_only(client, gallery):
+    _make_album(gallery, "loli/aaa")
+    client.post("/api/scan/trigger")
+
+    dirs = client.get(
+        "/api/search",
+        params={"q": "loli", "node_types": "container,both", "limit": 1},
+    )
+    assert dirs.status_code == 200
+    body = dirs.json()
+    assert body["total"] == 1
+    assert body["items"][0]["name"] == "loli"
+    assert body["items"][0]["node_type"] == "container"
+
+    invalid = client.get("/api/search", params={"q": "loli", "node_types": "nope"})
+    assert invalid.status_code == 400
+
+
 def test_search_does_not_find_image_filename(client, gallery):
     _make_album(gallery, "album-a", "secret-page-99.jpg")
     client.post("/api/scan/trigger")

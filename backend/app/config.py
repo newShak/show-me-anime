@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     download_jm_api_domain: str = Field(default="www.cdngwc.net")
     download_preview_batch_size: int = Field(default=10, ge=1, le=50)
     download_concurrency: int = Field(default=2, ge=1, le=10)
+    download_jm_concurrency: int = Field(default=4, ge=1, le=8)
     download_speed_limit_kbps: int = Field(default=0, ge=0, le=102400)
     download_cache_dir: Path = Field(default=Path("/data/cache"))
 
@@ -109,6 +110,7 @@ class Settings(BaseSettings):
             "download_jm_api_domain": self.download_jm_api_domain,
             "download_preview_batch_size": self.download_preview_batch_size,
             "download_concurrency": self.download_concurrency,
+            "download_jm_concurrency": self.download_jm_concurrency,
             "download_speed_limit_kbps": self.download_speed_limit_kbps,
             "download_cache_dir": str(self.download_cache_dir),
         }

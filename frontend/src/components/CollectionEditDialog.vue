@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="modelValue"
     title="编辑合集"
-    width="min(480px, 92vw)"
+    width="min(640px, 92vw)"
     @close="emit('update:modelValue', false)"
   >
     <el-form label-position="top">
@@ -10,12 +10,31 @@
         <el-input v-model="name" maxlength="200" />
       </el-form-item>
       <el-form-item label="封面">
-        <el-radio-group v-model="coverChoice" class="covers">
-          <el-radio value="auto">自动（第一话）</el-radio>
-          <el-radio v-for="chapter in detail?.chapters ?? []" :key="chapter.node_id" :value="chapter.node_id">
-            {{ chapter.name }}
-          </el-radio>
-        </el-radio-group>
+        <div class="covers">
+          <button type="button" class="choice" :class="{ active: coverChoice === 'auto' }" @click="coverChoice = 'auto'">
+            <LazyCover
+              v-if="firstCover?.cover_rel_path"
+              :src="coverThumbUrl(firstCover.node_id, firstCover.cover_rel_path)"
+            />
+            <div v-else class="placeholder">自动</div>
+            <span>自动（第一话）</span>
+          </button>
+          <button
+            v-for="chapter in detail?.chapters ?? []"
+            :key="chapter.node_id"
+            type="button"
+            class="choice"
+            :class="{ active: coverChoice === chapter.node_id }"
+            @click="coverChoice = chapter.node_id"
+          >
+            <LazyCover
+              v-if="chapter.cover_rel_path"
+              :src="coverThumbUrl(chapter.node_id, chapter.cover_rel_path)"
+            />
+            <div v-else class="placeholder">无封面</div>
+            <span>{{ chapter.name }}</span>
+          </button>
+        </div>
       </el-form-item>
     </el-form>
     <template #footer>
@@ -26,10 +45,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { updateCollection } from '@/api/collections'
 import { apiErrorMessage } from '@/api/http'
+import { coverThumbUrl } from '@/api/nodes'
+import LazyCover from '@/components/LazyCover.vue'
 import type { CollectionDetail } from '@/types/collection'
 
 const props = defineProps<{ modelValue: boolean; detail: CollectionDetail | null }>()
@@ -38,6 +59,7 @@ const emit = defineEmits<{ 'update:modelValue': [boolean]; saved: [] }>()
 const name = ref('')
 const coverChoice = ref<number | 'auto'>('auto')
 const saving = ref(false)
+const firstCover = computed(() => props.detail?.chapters[0] ?? null)
 
 watch(
   () => [props.modelValue, props.detail] as const,
@@ -69,9 +91,50 @@ const save = async () => {
 
 <style scoped>
 .covers {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-height: 380px;
+  overflow: auto;
+}
+
+.choice {
+  min-width: 0;
+  padding: 6px;
+  border: 2px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  cursor: pointer;
+}
+
+.choice.active {
+  border-color: var(--el-color-primary);
+}
+
+.choice :deep(.cover),
+.placeholder {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--app-cover-bg);
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--app-text-muted);
+  font-size: 12px;
+}
+
+.choice span {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
 }
 </style>

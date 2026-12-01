@@ -141,8 +141,12 @@ def search_nodes_filtered(
     limit: int = 20,
     offset: int = 0,
     tag_mode: TagSearchMode = "or",
+    node_types: list[str] | None = None,
 ) -> tuple[list[Node], int]:
-    """关键词与标签组合搜索；同时存在时为 AND，标签之间由 tag_mode 决定。"""
+    """关键词与标签组合搜索；同时存在时为 AND，标签之间由 tag_mode 决定。
+
+    node_types 在分页前过滤，避免相册占满限额后目录被挤掉。
+    """
     ids: set[int] | None = None
     if q and q.strip():
         text_ids = _text_match_ids(db, q.strip())
@@ -152,8 +156,13 @@ def search_nodes_filtered(
         ids = tag_node_ids if ids is None else ids & tag_node_ids
     if ids is None:
         return [], 0
+    if not ids:
+        return [], 0
 
-    ordered = db.query(Node).filter(Node.id.in_(ids)).order_by(Node.name).all()
+    query = db.query(Node).filter(Node.id.in_(ids))
+    if node_types:
+        query = query.filter(Node.node_type.in_(node_types))
+    ordered = query.order_by(Node.name).all()
     total = len(ordered)
     page = ordered[offset : offset + limit]
     return page, total

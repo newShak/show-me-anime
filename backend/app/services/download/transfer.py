@@ -42,21 +42,24 @@ def _needs_browser_cdn(url: str) -> bool:
 class SpeedLimiter:
     """按 KB/s 限速，0 表示不限速。"""
 
-    __slots__ = ("_bps", "_bytes", "_t0")
+    __slots__ = ("_bps", "_bytes", "_t0", "_lock")
 
     def __init__(self, kbps: int):
         self._bps = kbps * 1024 if kbps > 0 else 0
         self._bytes = 0
         self._t0 = time.monotonic()
+        self._lock = threading.Lock()
 
     def wait(self, nbytes: int) -> None:
         if self._bps <= 0 or nbytes <= 0:
             return
-        self._bytes += nbytes
-        need = self._bytes / self._bps
-        spent = time.monotonic() - self._t0
-        if need > spent:
-            time.sleep(need - spent)
+        with self._lock:
+            self._bytes += nbytes
+            need = self._bytes / self._bps
+            spent = time.monotonic() - self._t0
+            delay = need - spent if need > spent else 0
+        if delay > 0:
+            time.sleep(delay)
 
 
 def parse_total_bytes(content_range: str | None, content_length: str | None, partial: int, status: int) -> int | None:

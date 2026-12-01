@@ -161,6 +161,46 @@ def test_fetched_images_reuse_client_and_skip_cache(tmp_path, monkeypatch):
     assert skipped == 0
 
 
+def test_fetched_images_download_together(tmp_path, monkeypatch):
+    import threading
+    from contextlib import nullcontext
+
+    from app.services.download.jobs import _write_fetched_images
+
+    cache = tmp_path / "pages"
+    dest = tmp_path / "dest"
+    cache.mkdir()
+    dest.mkdir()
+    started = threading.Event()
+    release = threading.Event()
+    calls: list[int] = []
+
+    class Adapter:
+        def open_download_client(self):
+            return nullcontext("same-client")
+
+        def fetch_download_file(self, album_id, index, client=None):
+            calls.append(index)
+            if len(calls) >= 2:
+                started.set()
+            assert release.wait(2)
+            return b"page", "image/jpeg"
+
+    monkeypatch.setattr("app.services.download.jobs._update", lambda *args, **kwargs: None)
+    monkeypatch.setattr("app.services.download.jobs._check_cancel", lambda job_id: None)
+    monkeypatch.setattr("app.services.download.jobs._jm_image_limit", lambda: 2)
+
+    def finish():
+        assert started.wait(2)
+        release.set()
+
+    threading.Thread(target=finish, daemon=True).start()
+    _write_fetched_images(Adapter(), "1", 2, cache, dest, "job", False)
+    assert sorted(calls) == [0, 1]
+    assert (cache / "001.jpg").read_bytes() == b"page"
+    assert (cache / "002.jpg").read_bytes() == b"page"
+
+
 def test_retry_keeps_saved_pages(tmp_path, monkeypatch):
     from app.services.download import jobs as download_jobs
     from app.services.download.types import DownloadJobState

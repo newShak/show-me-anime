@@ -23,6 +23,7 @@ export type Settings = {
   download_jm_api_domain: string
   download_preview_batch_size: number
   download_concurrency: number
+  download_jm_concurrency: number
   download_speed_limit_kbps: number
   download_cache_dir: string
   host: string
@@ -52,6 +53,7 @@ export type SettingsUpdate = Partial<
     | 'download_jm_api_domain'
     | 'download_preview_batch_size'
     | 'download_concurrency'
+    | 'download_jm_concurrency'
     | 'download_speed_limit_kbps'
     | 'download_cache_dir'
   >
