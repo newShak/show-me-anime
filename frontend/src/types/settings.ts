@@ -26,6 +26,9 @@ export type Settings = {
   download_jm_concurrency: number
   download_speed_limit_kbps: number
   download_cache_dir: string
+  ai_base_url: string
+  ai_api_key: string
+  ai_model: string
   host: string
   port: number
 }
@@ -56,6 +59,9 @@ export type SettingsUpdate = Partial<
     | 'download_jm_concurrency'
     | 'download_speed_limit_kbps'
     | 'download_cache_dir'
+    | 'ai_base_url'
+    | 'ai_api_key'
+    | 'ai_model'
   >
 >
 

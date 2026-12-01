@@ -11,6 +11,10 @@
           <el-icon><Download /></el-icon>
           <span>下载配置</span>
         </el-menu-item>
+        <el-menu-item index="/admin/ai">
+          <el-icon><Setting /></el-icon>
+          <span>AI 配置</span>
+        </el-menu-item>
         <el-menu-item index="/admin/tags">
           <el-icon><CollectionTag /></el-icon>
           <span>标签</span>

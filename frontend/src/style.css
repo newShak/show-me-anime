@@ -48,6 +48,16 @@ body {
   min-height: 100dvh;
 }
 
+.card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.4;
+  max-height: calc(1.4em * 2);
+  word-break: break-all;
+}
+
 @media (max-width: 767px) {
   :root {
     --app-page-padding: 16px;

@@ -49,7 +49,7 @@
       </div>
       <div class="meta">
         <div class="info">
-          <div class="name">{{ node.name }}</div>
+          <div class="name card-title" :title="node.name">{{ node.name }}</div>
           <div class="sub">{{ subText(node) }}</div>
           <div v-if="captionOf(node.id)" class="caption">{{ captionOf(node.id) }}</div>
         </div>
@@ -424,9 +424,6 @@ const subText = (node: NodeItem) => {
 .name {
   font-weight: 600;
   font-size: 15px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sub,

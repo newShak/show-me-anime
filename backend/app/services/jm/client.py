@@ -222,8 +222,9 @@ def fetch_preview_bytes(
 
 
 def open_image_client(settings: Settings | None = None) -> httpx.Client:
-    """整本下载共用的图片连接。"""
-    return _http_client(settings or get_settings())
+    """整本下载共用的图片连接，连接池大小跟随 JM 并发。"""
+    active = settings or get_settings()
+    return _http_client(active, connections=max(1, active.download_jm_concurrency))
 
 
 def _fetch_album(album_id: str, settings: Settings) -> JmAlbum:
@@ -470,11 +471,17 @@ def _decrypt(data: str, ts: str) -> str:
     return plain[: -plain[-1]].decode("utf-8")
 
 
-def _http_client(settings: Settings) -> httpx.Client:
+def _http_client(settings: Settings, connections: int | None = None) -> httpx.Client:
     proxy = settings.download_proxy if settings.download_proxy_enabled and settings.download_proxy else None
+    limits = (
+        httpx.Limits(max_connections=connections, max_keepalive_connections=connections)
+        if connections is not None
+        else None
+    )
     return httpx.Client(
         proxy=proxy,
         trust_env=proxy is None,
         timeout=httpx.Timeout(30.0, connect=10.0),
         follow_redirects=True,
+        limits=limits or httpx.Limits(),
     )

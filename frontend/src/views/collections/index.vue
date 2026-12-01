@@ -2,7 +2,10 @@
   <div class="page">
     <header class="head">
       <h1>合集</h1>
-      <el-button type="primary" @click="onCreate">新建合集</el-button>
+      <div class="head-actions">
+        <el-button @click="suggestOpen = true">整理未分组</el-button>
+        <el-button type="primary" @click="onCreate">新建合集</el-button>
+      </div>
     </header>
     <el-skeleton v-if="loading" :rows="4" animated />
     <div v-else-if="items.length" class="grid">
@@ -15,7 +18,7 @@
           <div v-else class="placeholder">无封面</div>
         </div>
         <div class="meta">
-          <div class="name">{{ item.name }}</div>
+          <div class="name card-title" :title="item.name">{{ item.name }}</div>
           <div class="sub">{{ item.chapter_count }} 话 · {{ item.image_count }} 张</div>
         </div>
         <div class="actions">
@@ -26,6 +29,7 @@
     </div>
     <el-empty v-else description="还没有合集" />
     <CollectionEditDialog v-model="editOpen" :detail="editing" @saved="load" />
+    <CollectionSuggestDialog v-model="suggestOpen" mode="organize" @done="load" />
   </div>
 </template>
 
@@ -34,6 +38,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import CollectionEditDialog from '@/components/CollectionEditDialog.vue'
+import CollectionSuggestDialog from '@/components/CollectionSuggestDialog.vue'
 import LazyCover from '@/components/LazyCover.vue'
 import { createCollection, deleteCollection, fetchCollection, fetchCollections } from '@/api/collections'
 import { apiErrorMessage } from '@/api/http'
@@ -44,6 +49,7 @@ const router = useRouter()
 const items = ref<CollectionSummary[]>([])
 const loading = ref(false)
 const editOpen = ref(false)
+const suggestOpen = ref(false)
 const editing = ref<CollectionDetail | null>(null)
 
 const load = async () => {
@@ -98,9 +104,13 @@ onMounted(load)
 .page {
   padding: 24px;
 }
-.head {
+.head,
+.head-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+.head {
   justify-content: space-between;
   margin-bottom: 20px;
 }
@@ -146,9 +156,6 @@ onMounted(load)
 }
 .name {
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .sub {
   margin-top: 4px;

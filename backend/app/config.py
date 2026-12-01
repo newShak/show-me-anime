@@ -52,9 +52,12 @@ class Settings(BaseSettings):
     download_jm_api_domain: str = Field(default="www.cdngwc.net")
     download_preview_batch_size: int = Field(default=10, ge=1, le=50)
     download_concurrency: int = Field(default=2, ge=1, le=10)
-    download_jm_concurrency: int = Field(default=4, ge=1, le=8)
+    download_jm_concurrency: int = Field(default=4, ge=1)
     download_speed_limit_kbps: int = Field(default=0, ge=0, le=102400)
     download_cache_dir: Path = Field(default=Path("/data/cache"))
+    ai_base_url: str = Field(default="")
+    ai_api_key: str = Field(default="")
+    ai_model: str = Field(default="")
 
     @field_validator("log_level")
     @classmethod
@@ -113,6 +116,9 @@ class Settings(BaseSettings):
             "download_jm_concurrency": self.download_jm_concurrency,
             "download_speed_limit_kbps": self.download_speed_limit_kbps,
             "download_cache_dir": str(self.download_cache_dir),
+            "ai_base_url": self.ai_base_url,
+            "ai_api_key": self.ai_api_key,
+            "ai_model": self.ai_model,
         }
 
 

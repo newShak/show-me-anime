@@ -40,7 +40,7 @@
           <span class="hint">wnacg 同时进行的任务数，以及图片请求并发。调高容易出现 503</span>
         </el-form-item>
         <el-form-item label="JM同时下载">
-          <el-input-number v-model="form.download_jm_concurrency" :min="1" :max="8" />
+          <el-input-number v-model="form.download_jm_concurrency" :min="1" />
           <span class="hint">JM 同时下载的图片张数，与 wnacg 分开。多话同时下载时也共用这个上限</span>
         </el-form-item>
         <el-form-item label="下载限速">

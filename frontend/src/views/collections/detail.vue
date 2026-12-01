@@ -9,6 +9,7 @@
           <p>{{ detail.chapter_count }} 话 · {{ detail.image_count }} 张</p>
         </div>
         <div class="head-actions">
+          <el-button @click="suggestOpen = true">搜集未分组</el-button>
           <el-button @click="editOpen = true">编辑</el-button>
           <el-button type="danger" plain @click="onDelete">删除合集</el-button>
         </div>
@@ -33,25 +34,28 @@
             @pointerup="onChapterPointerUp"
             @pointercancel="onChapterPointerUp"
           >
-            <LazyCover
-              v-if="chapter.cover_rel_path"
-              :src="coverThumbUrl(chapter.node_id, chapter.cover_rel_path)"
-            />
-            <div v-else class="placeholder">无封面</div>
+            <div class="chapter-cover">
+              <LazyCover
+                v-if="chapter.cover_rel_path"
+                :src="coverThumbUrl(chapter.node_id, chapter.cover_rel_path)"
+              />
+              <div v-else class="placeholder">无封面</div>
+            </div>
             <div class="chapter-meta">
-              <strong>{{ chapter.name }}</strong>
+              <strong class="card-title" :title="chapter.name">{{ chapter.name }}</strong>
               <span>{{ chapter.image_count }} 张</span>
             </div>
-            <div class="chapter-actions" @click.stop>
+            <div class="chapter-actions" @pointerdown.stop @click.stop>
               <el-button text size="small" @click="readChapter(chapter.node_id)">阅读</el-button>
-              <el-button text size="small" type="danger" @click="removeChapter(chapter.node_id)">移出</el-button>
+              <el-button text size="small" @click="removeChapter(chapter.node_id)">移出</el-button>
+              <el-button text size="small" type="danger" @click="deleteChapter(chapter.node_id, chapter.name)">删除</el-button>
             </div>
           </article>
         </div>
 
         <section class="preview">
           <div class="preview-bar">
-            <h2>{{ activeChapter?.name }}</h2>
+            <h2 class="card-title" :title="activeChapter?.name">{{ activeChapter?.name }}</h2>
             <el-button :disabled="allVisible" @click="visibleCount += PREVIEW_PAGE">更多</el-button>
             <el-button :disabled="allVisible" @click="visibleCount = images.length">全部预览</el-button>
             <el-button v-if="activeId != null" type="primary" @click="readChapter(activeId)">阅读此话</el-button>
@@ -60,6 +64,12 @@
         </section>
       </template>
       <CollectionEditDialog v-model="editOpen" :detail="detail" @saved="load" />
+      <CollectionSuggestDialog
+        v-model="suggestOpen"
+        mode="gather"
+        :collection-id="detail.id"
+        @done="load"
+      />
     </template>
   </div>
 </template>
@@ -69,6 +79,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import CollectionEditDialog from '@/components/CollectionEditDialog.vue'
+import CollectionSuggestDialog from '@/components/CollectionSuggestDialog.vue'
 import ImageGrid from '@/components/ImageGrid.vue'
 import LazyCover from '@/components/LazyCover.vue'
 import {
@@ -78,7 +89,7 @@ import {
   reorderCollectionChapters,
 } from '@/api/collections'
 import { apiErrorMessage } from '@/api/http'
-import { coverThumbUrl, fetchNodeImages, fetchProgress } from '@/api/nodes'
+import { coverThumbUrl, deleteNodes, fetchNodeImages, fetchProgress } from '@/api/nodes'
 import type { CollectionDetail } from '@/types/collection'
 import type { ImageItem } from '@/types/node'
 
@@ -89,6 +100,7 @@ const router = useRouter()
 const detail = ref<CollectionDetail | null>(null)
 const loading = ref(false)
 const editOpen = ref(false)
+const suggestOpen = ref(false)
 const activeId = ref<number | null>(null)
 const images = ref<ImageItem[]>([])
 const visibleCount = ref(PREVIEW_PAGE)
@@ -191,6 +203,38 @@ const onChapterPointerUp = async () => {
   await reorderTo(from, to)
 }
 
+const deleteChapter = async (nodeId: number, name: string) => {
+  if (!detail.value) return
+  try {
+    await ElMessageBox.confirm(
+      `删除「${name}」？磁盘上的文件会被永久删除，并从合集中移除。`,
+      '删除源文件',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  try {
+    const { data } = await deleteNodes([nodeId])
+    if (data.errors.length) {
+      ElMessage.error(data.errors.join('; '))
+      return
+    }
+    ElMessage.success('已删除')
+    const wasActive = activeId.value === nodeId
+    detail.value = (await fetchCollection(detail.value.id)).data
+    if (!wasActive) return
+    const first = detail.value.chapters[0]
+    if (first) await selectChapter(first.node_id)
+    else {
+      activeId.value = null
+      images.value = []
+    }
+  } catch (err) {
+    ElMessage.error(apiErrorMessage(err, '删除失败'))
+  }
+}
+
 const removeChapter = async (nodeId: number) => {
   if (!detail.value) return
   try {
@@ -290,29 +334,35 @@ watch(collectionId, load, { immediate: true })
   padding-bottom: 8px;
 }
 .chapter {
-  flex: 0 0 160px;
+  display: flex;
+  flex: 0 0 180px;
+  flex-direction: column;
+  overflow: hidden;
   cursor: grab;
   touch-action: pan-x;
-  border: 2px solid transparent;
-  border-radius: 12px;
-  padding: 8px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  box-shadow: var(--app-card-shadow);
   user-select: none;
 }
 .chapter.dragging {
   opacity: 0.45;
   touch-action: none;
 }
+.chapter.active,
 .chapter.over {
   border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 1px var(--el-color-primary);
 }
-.chapter.active {
-  border-color: var(--el-color-primary);
+.chapter-cover {
+  background: var(--app-cover-bg);
 }
-.chapter :deep(.cover),
+.chapter-cover :deep(.cover),
 .placeholder {
   width: 100%;
   aspect-ratio: 3 / 4;
-  border-radius: 8px;
+  object-fit: cover;
   background: var(--app-cover-bg);
 }
 .placeholder {
@@ -322,14 +372,32 @@ watch(collectionId, load, { immediate: true })
 }
 .chapter-meta {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 8px;
+  gap: 4px;
+  padding: 10px 10px 0;
+}
+.chapter-meta strong {
+  font-size: 13px;
 }
 .chapter-meta span,
 .chapter-actions {
   color: var(--app-text-muted);
   font-size: 12px;
+}
+.chapter-actions {
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 2px 4px;
+  border-top: 1px solid var(--app-border);
+}
+.chapter-actions :deep(.el-button) {
+  margin: 0;
+  padding: 4px 6px;
+}
+.preview-bar h2 {
+  flex: 1;
+  min-width: 0;
 }
 .preview {
   margin-top: 20px;

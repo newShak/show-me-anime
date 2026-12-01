@@ -55,6 +55,11 @@ const router = createRouter({
           meta: { title: '下载配置' },
         },
         {
+          path: 'ai',
+          component: () => import('@/views/admin/ai.vue'),
+          meta: { title: 'AI 配置' },
+        },
+        {
           path: 'tags',
           component: () => import('@/views/admin/tags.vue'),
           meta: { title: '标签' },

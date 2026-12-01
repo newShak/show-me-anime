@@ -17,6 +17,7 @@ declare module 'vue' {
     BreadcrumbNav: typeof import('./src/components/BreadcrumbNav.vue')['default']
     CollectionEditDialog: typeof import('./src/components/CollectionEditDialog.vue')['default']
     CollectionJoinDialog: typeof import('./src/components/CollectionJoinDialog.vue')['default']
+    CollectionSuggestDialog: typeof import('./src/components/CollectionSuggestDialog.vue')['default']
     DownloadBatchDialog: typeof import('./src/components/DownloadBatchDialog.vue')['default']
     DownloadBrowseNav: typeof import('./src/components/DownloadBrowseNav.vue')['default']
     DownloadDetailDialog: typeof import('./src/components/DownloadDetailDialog.vue')['default']
