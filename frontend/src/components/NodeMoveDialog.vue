@@ -1,6 +1,6 @@
 <template>
   <el-dialog v-model="visible" :title="title" :width="dialogWidth" @closed="reset">
-    <p class="hint">选择目标位置，相册将移动为其子项（可移到文件夹或其他相册内）。</p>
+    <p class="hint">选择目标容器，选中项将移动到该容器下。</p>
     <el-input
       v-model="searchQuery"
       clearable
@@ -83,7 +83,7 @@ let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 const treeProps = {
   label: 'name',
-  isLeaf: (data: NodeItem) => data.node_type === 'album' && data.subdir_count === 0,
+  isLeaf: (data: NodeItem) => data.subdir_count === 0 && data.archive_count === 0,
   disabled: (data: NodeItem) => isBlocked(data),
 }
 
@@ -93,17 +93,20 @@ const isBlocked = (node: NodeItem) => {
   return props.excludePaths.some((ex) => path === ex || path.startsWith(`${ex}/`))
 }
 
-const isMovableTarget = (item: NodeItem) => item.source_type !== 'zip' && !isBlocked(item)
+const isContainer = (item: NodeItem) => item.source_type !== 'zip' && item.node_type === 'container'
+
+const isMovableTarget = (item: NodeItem) => isContainer(item) && !isBlocked(item)
 
 const loadNode = async (node: { level: number; data: NodeItem }, resolve: (data: NodeItem[]) => void) => {
   const parentId = node.level === 0 ? undefined : node.data.id
   const { data } = await fetchNodes(parentId)
-  for (const item of data) pathMap.value[item.id] = item.path
-  resolve(data.filter((item) => item.source_type !== 'zip'))
+  const dirs = data.filter(isContainer)
+  for (const item of dirs) pathMap.value[item.id] = item.path
+  resolve(dirs)
 }
 
 const onNodeClick = (data: NodeItem) => {
-  if (isBlocked(data)) return
+  if (!isMovableTarget(data)) return
   selectedId.value = data.id
 }
 
@@ -117,7 +120,7 @@ const runSearch = async (q: string) => {
   searchLoading.value = true
   try {
     const { data } = await searchNodes({ q: text, limit: 40, nodeTypes: ['container'] })
-    searchResults.value = data.items.filter((item) => item.node_type === 'container' && isMovableTarget(item))
+    searchResults.value = data.items.filter(isMovableTarget)
     for (const item of searchResults.value) pathMap.value[item.id] = item.path
   } catch {
     searchResults.value = []

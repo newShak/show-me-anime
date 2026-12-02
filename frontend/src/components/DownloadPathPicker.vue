@@ -10,7 +10,7 @@
       <el-input
         v-model="searchQuery"
         clearable
-        placeholder="搜索目录…"
+        placeholder="搜索容器…"
         class="search-input"
         @input="onSearchInput"
       />
@@ -100,11 +100,9 @@ let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 const displayPath = computed(() => model.value || '（画廊根目录）')
 
-const isDirNode = (item: NodeItem) =>
-  item.source_type !== 'zip' &&
-  (item.node_type === 'container' || item.subdir_count > 0 || item.archive_count > 0)
+const isContainer = (item: NodeItem) => item.source_type !== 'zip' && item.node_type === 'container'
 
-const DIRECTORY_NODE_TYPES = ['container', 'both']
+const CONTAINER_NODE_TYPES = ['container']
 
 const treeProps = {
   label: 'name',
@@ -119,13 +117,13 @@ const pendingPath = computed(() => {
 const loadNode = async (node: { level: number; data: NodeItem }, resolve: (data: NodeItem[]) => void) => {
   const parentId = node.level === 0 ? undefined : node.data.id
   const { data } = await fetchNodes(parentId)
-  const dirs = data.filter(isDirNode)
+  const dirs = data.filter(isContainer)
   for (const item of dirs) pathMap.value[item.id] = item.path
   resolve(dirs)
 }
 
 const onNodeClick = (data: NodeItem) => {
-  if (!isDirNode(data)) return
+  if (!isContainer(data)) return
   pathMap.value[data.id] = data.path
   selectedId.value = data.id
   selectionTouched.value = true
@@ -148,8 +146,8 @@ const runSearch = async (q: string) => {
   }
   searchLoading.value = true
   try {
-    const { data } = await searchNodes({ q: text, limit: 30, nodeTypes: DIRECTORY_NODE_TYPES })
-    searchResults.value = data.items.filter(isDirNode)
+    const { data } = await searchNodes({ q: text, limit: 30, nodeTypes: CONTAINER_NODE_TYPES })
+    searchResults.value = data.items.filter(isContainer)
     for (const item of searchResults.value) pathMap.value[item.id] = item.path
   } catch {
     searchResults.value = []
@@ -171,7 +169,7 @@ const onSearchInput = () => {
 }
 
 const selectSearchResult = (item: NodeItem) => {
-  if (!isDirNode(item)) return
+  if (!isContainer(item)) return
   pathMap.value[item.id] = item.path
   selectedId.value = item.id
   selectionTouched.value = true
@@ -181,8 +179,8 @@ const restoreSelection = async (path: string) => {
   if (!path) return
   try {
     const name = path.split('/').pop() || path
-    const { data } = await searchNodes({ q: name, limit: 50, nodeTypes: DIRECTORY_NODE_TYPES })
-    const match = data.items.find((item) => item.path === path && isDirNode(item))
+    const { data } = await searchNodes({ q: name, limit: 50, nodeTypes: CONTAINER_NODE_TYPES })
+    const match = data.items.find((item) => item.path === path && isContainer(item))
     if (!match) return
     pathMap.value[match.id] = match.path
     selectedId.value = match.id
