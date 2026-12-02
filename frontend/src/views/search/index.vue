@@ -25,6 +25,9 @@
         size="small"
         @change="onTagModeChange"
       />
+      <el-select v-model="sortValue" class="sort-select" @change="onSortChange">
+        <el-option v-for="opt in SORT_OPTIONS" :key="opt.value" :label="opt.label" :value="opt.value" />
+      </el-select>
       <el-button @click="$router.push('/browse')">返回顶层</el-button>
       <div v-if="items.length" class="batch-bar">
         <el-button @click="toggleSelectMode">{{ selectMode ? '取消多选' : '多选' }}</el-button>
@@ -156,6 +159,7 @@ import { useTagSearchNavigate } from '@/composables/useTagSearchNavigate'
 import { parseTagSearchMode, TAG_SEARCH_MODE_OPTIONS, type TagSearchMode } from '@/types/search'
 import { clearPageScroll, hasPageScroll, restorePageScroll, savePageScroll } from '@/composables/usePageScroll'
 import { getSearchViewCache, searchViewKey, setSearchViewCache } from '@/composables/useSearchViewCache'
+import { getStoredSort, parseSortValue, saveSort, SEARCH_SORT_KEY, SORT_OPTIONS } from '@/composables/useNodeSort'
 
 const PAGE_SIZE = 20
 
@@ -177,6 +181,9 @@ const progressPercentMap = ref<Record<number, number>>({})
 const sentinelRef = ref<HTMLElement | null>(null)
 const favoriteIds = ref<number[]>([])
 const historyItems = ref<SearchHistoryItem[]>(getSearchHistory())
+const storedSort = getStoredSort(SEARCH_SORT_KEY)
+const sortValue = ref(`${storedSort.sortBy}:${storedSort.sortOrder}`)
+const nodeSort = computed(() => parseSortValue(sortValue.value))
 const editOpen = ref(false)
 const editNode = ref<NodeItem | null>(null)
 const tagPickerOpen = ref(false)
@@ -357,6 +364,8 @@ const runSearch = async (append = false) => {
       q: q || undefined,
       tagIds,
       tagMode: tagMode.value,
+      sortBy: nodeSort.value.sortBy,
+      sortOrder: nodeSort.value.sortOrder,
       limit: PAGE_SIZE,
       offset: offset.value,
     })
@@ -423,7 +432,14 @@ const onClearHistory = () => {
   refreshHistory()
 }
 
-const currentSearchKey = () => searchViewKey(query.value, selectedTagIds.value, tagMode.value)
+const currentSearchKey = () => searchViewKey(query.value, selectedTagIds.value, tagMode.value, sortValue.value)
+
+const onSortChange = () => {
+  saveSort(nodeSort.value, SEARCH_SORT_KEY)
+  if (!query.value.trim() && !selectedTagIds.value.length) return
+  window.scrollTo(0, 0)
+  runSearch()
+}
 
 const rememberSearchView = () => {
   setSearchViewCache(currentSearchKey(), {
@@ -713,6 +729,10 @@ onUnmounted(() => {
   .toolbar .el-button {
     flex: 1 1 auto;
   }
+}
+
+.sort-select {
+  width: 128px;
 }
 
 .history-panel {

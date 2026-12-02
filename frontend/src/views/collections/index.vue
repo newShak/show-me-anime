@@ -3,6 +3,7 @@
     <header class="head">
       <h1>合集</h1>
       <div class="head-actions">
+        <el-button v-if="items.length" text @click="toggleSelectMode">{{ selectMode ? '取消' : '选择' }}</el-button>
         <el-button type="danger" plain :disabled="loading || !items.length" @click="onDeleteAll">
           删除所有合集
         </el-button>
@@ -11,9 +12,35 @@
       </div>
     </header>
     <el-input v-model="keyword" clearable placeholder="搜索合集名称" class="search" />
+    <div v-if="selectMode && visibleItems.length" class="batch-bar">
+      <el-button text size="small" @click="toggleSelectAll">{{ allSelected ? '取消全选' : '全选' }}</el-button>
+      <el-button
+        text
+        size="small"
+        type="danger"
+        :disabled="!selectedIds.length"
+        :loading="deleting"
+        @click="onBatchDelete"
+      >
+        删除{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
+      </el-button>
+    </div>
     <el-skeleton v-if="loading" :rows="4" animated />
     <div v-else-if="visibleItems.length" class="grid">
-      <article v-for="item in visibleItems" :key="item.id" class="card" @click="open(item.id)">
+      <article
+        v-for="item in visibleItems"
+        :key="item.id"
+        class="card"
+        :class="{ selected: selectMode && selectedIds.includes(item.id) }"
+        @click="onCardClick(item.id)"
+      >
+        <el-checkbox
+          v-if="selectMode"
+          class="check"
+          :model-value="selectedIds.includes(item.id)"
+          @click.stop
+          @change="toggleSelect(item.id)"
+        />
         <div class="cover-wrap">
           <LazyCover
             v-if="item.cover_node_id && item.cover_rel_path"
@@ -71,6 +98,39 @@ const visibleItems = computed(() => {
 const editOpen = ref(false)
 const suggestOpen = ref(false)
 const editing = ref<CollectionDetail | null>(null)
+const selectMode = ref(false)
+const selectedIds = ref<number[]>([])
+const deleting = ref(false)
+const allSelected = computed(
+  () => visibleItems.value.length > 0 && visibleItems.value.every((item) => selectedIds.value.includes(item.id)),
+)
+
+const toggleSelectMode = () => {
+  selectMode.value = !selectMode.value
+  if (!selectMode.value) selectedIds.value = []
+}
+
+const toggleSelect = (id: number) => {
+  const set = new Set(selectedIds.value)
+  if (set.has(id)) set.delete(id)
+  else set.add(id)
+  selectedIds.value = [...set]
+}
+
+const toggleSelectAll = () => {
+  const visible = visibleItems.value.map((item) => item.id)
+  if (allSelected.value) {
+    const hide = new Set(visible)
+    selectedIds.value = selectedIds.value.filter((id) => !hide.has(id))
+    return
+  }
+  selectedIds.value = [...new Set([...selectedIds.value, ...visible])]
+}
+
+const onCardClick = (id: number) => {
+  if (selectMode.value) toggleSelect(id)
+  else open(id)
+}
 
 const load = async () => {
   loading.value = true
@@ -126,6 +186,30 @@ const onDeleteAll = async () => {
   }
 }
 
+const onBatchDelete = async () => {
+  const picked = items.value.filter((item) => selectedIds.value.includes(item.id))
+  if (!picked.length) return
+  try {
+    await ElMessageBox.confirm(
+      `删除 ${picked.length} 个合集？\n\n${picked.map((item) => item.name).join('、')}\n\n相册文件会保留。`,
+      '删除合集',
+      { type: 'warning', confirmButtonText: '删除' },
+    )
+    deleting.value = true
+    for (const item of picked) await deleteCollection(item.id)
+    selectedIds.value = []
+    selectMode.value = false
+    ElMessage.success(`已删除 ${picked.length} 个合集`)
+    await load()
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return
+    ElMessage.error(apiErrorMessage(err, '删除失败'))
+    await load()
+  } finally {
+    deleting.value = false
+  }
+}
+
 const onDelete = async (item: CollectionSummary) => {
   try {
     await ElMessageBox.confirm(`删除合集「${item.name}」？相册文件会保留。`, '删除合集', {
@@ -164,12 +248,20 @@ onMounted(load)
   max-width: 360px;
   margin-bottom: 16px;
 }
+.batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: -8px 0 12px;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--grid-card-min), 180px), 1fr));
   gap: 16px;
 }
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -181,6 +273,16 @@ onMounted(load)
 }
 .card:hover {
   box-shadow: var(--app-card-shadow-hover);
+}
+.card.selected {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 1px var(--el-color-primary);
+}
+.check {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
 }
 .cover-wrap {
   background: var(--app-cover-bg);

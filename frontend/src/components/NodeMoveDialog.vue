@@ -119,7 +119,7 @@ const runSearch = async (q: string) => {
   }
   searchLoading.value = true
   try {
-    const { data } = await searchNodes({ q: text, limit: 40, nodeTypes: ['container'] })
+    const { data } = await searchNodes({ q: text, limit: 40, nodeTypes: ['container'], match: 'title' })
     searchResults.value = data.items.filter(isMovableTarget)
     for (const item of searchResults.value) pathMap.value[item.id] = item.path
   } catch {

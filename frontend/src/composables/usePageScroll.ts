@@ -4,6 +4,9 @@ const prefix = 'page-scroll:'
 
 const key = (id: string) => `${prefix}${id}`
 
+/** 合集详情页的滚动记录，按合集 id 分开。 */
+export const collectionPageScrollId = (id: number | string) => `collection:${id}`
+
 /** 离开页面前记下窗口滚动位置。 */
 export const savePageScroll = (id: string) => {
   sessionStorage.setItem(key(id), String(window.scrollY))

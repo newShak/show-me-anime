@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { hasBrowseScroll } from '@/composables/useBrowseScroll'
-import { hasPageScroll } from '@/composables/usePageScroll'
+import { collectionPageScrollId, hasPageScroll } from '@/composables/usePageScroll'
 
 const browseNodeId = (params: Record<string, string | string[] | undefined>) => {
   const raw = params.nodeId
@@ -14,7 +14,12 @@ const router = createRouter({
     if (to.path.startsWith('/browse') && hasBrowseScroll(browseNodeId(to.params))) {
       return false
     }
-    if ((to.path === '/collections' && hasPageScroll('collections')) || (to.path === '/search' && hasPageScroll('search'))) {
+    const collectionId = to.path.match(/^\/collections\/(\d+)$/)?.[1]
+    if (
+      (to.path === '/collections' && hasPageScroll('collections')) ||
+      (to.path === '/search' && hasPageScroll('search')) ||
+      (collectionId && hasPageScroll(collectionPageScrollId(collectionId)))
+    ) {
       return false
     }
     if (savedPosition) return savedPosition

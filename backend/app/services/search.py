@@ -3,7 +3,9 @@
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
+from app.constants import ORDER_ASC, SORT_NAME
 from app.db.models import Node, NodeTag
+from app.services.node_sort import sort_nodes
 
 TagSearchMode = str  # "or" | "and"
 
@@ -134,6 +136,22 @@ def search_nodes_by_tags(
     return nodes, total
 
 
+def _order_title_matches(nodes: list[Node], query: str) -> list[Node]:
+    """只保留名称包含全部关键词的节点。完全相同的名称在前，其次路径更浅，再按名称。"""
+    terms = [term.casefold() for term in extract_search_terms(query)]
+    if not terms:
+        return nodes
+    exact = query.strip().casefold()
+    ranked: list[tuple[int, int, str, Node]] = []
+    for node in nodes:
+        folded = node.name.casefold()
+        if any(term not in folded for term in terms):
+            continue
+        ranked.append((0 if folded == exact else 1, node.path.count("/"), node.name, node))
+    ranked.sort(key=lambda item: (item[0], item[1], item[2]))
+    return [item[3] for item in ranked]
+
+
 def search_nodes_filtered(
     db: Session,
     q: str | None = None,
@@ -142,10 +160,15 @@ def search_nodes_filtered(
     offset: int = 0,
     tag_mode: TagSearchMode = "or",
     node_types: list[str] | None = None,
+    match: str | None = None,
+    sort_by: str = SORT_NAME,
+    sort_order: str = ORDER_ASC,
 ) -> tuple[list[Node], int]:
     """关键词与标签组合搜索；同时存在时为 AND，标签之间由 tag_mode 决定。
 
     node_types 在分页前过滤，避免相册占满限额后目录被挤掉。
+    match 为 title 时，分页前只保留名称命中，避免子路径占满第一页。
+    其余结果按名称或目录修改时间排序后再分页。
     """
     ids: set[int] | None = None
     if q and q.strip():
@@ -163,6 +186,10 @@ def search_nodes_filtered(
     if node_types:
         query = query.filter(Node.node_type.in_(node_types))
     ordered = query.order_by(Node.name).all()
+    if match == "title" and q and q.strip():
+        ordered = _order_title_matches(ordered, q)
+    else:
+        ordered = sort_nodes(ordered, sort_by, sort_order)
     total = len(ordered)
     page = ordered[offset : offset + limit]
     return page, total

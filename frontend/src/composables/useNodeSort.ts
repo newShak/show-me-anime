@@ -3,6 +3,7 @@ export type SortOrder = 'asc' | 'desc'
 export type NodeSort = { sortBy: NodeSortBy; sortOrder: SortOrder }
 
 const SORT_KEY = 'gallery-sort'
+export const SEARCH_SORT_KEY = 'search-sort'
 const DEFAULT: NodeSort = { sortBy: 'name', sortOrder: 'asc' }
 
 export const SORT_OPTIONS = [
@@ -19,13 +20,13 @@ export const parseSortValue = (value: string): NodeSort => {
 }
 
 /** 读取本地保存的排序偏好 */
-export const getStoredSort = (): NodeSort => {
-  const raw = localStorage.getItem(SORT_KEY)
+export const getStoredSort = (key = SORT_KEY): NodeSort => {
+  const raw = localStorage.getItem(key)
   if (!raw || !SORT_OPTIONS.some((o) => o.value === raw)) return DEFAULT
   return parseSortValue(raw)
 }
 
 /** 保存排序偏好 */
-export const saveSort = (sort: NodeSort) => {
-  localStorage.setItem(SORT_KEY, `${sort.sortBy}:${sort.sortOrder}`)
+export const saveSort = (sort: NodeSort, key = SORT_KEY) => {
+  localStorage.setItem(key, `${sort.sortBy}:${sort.sortOrder}`)
 }

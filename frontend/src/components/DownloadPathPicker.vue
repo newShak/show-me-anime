@@ -146,7 +146,7 @@ const runSearch = async (q: string) => {
   }
   searchLoading.value = true
   try {
-    const { data } = await searchNodes({ q: text, limit: 30, nodeTypes: CONTAINER_NODE_TYPES })
+    const { data } = await searchNodes({ q: text, limit: 30, nodeTypes: CONTAINER_NODE_TYPES, match: 'title' })
     searchResults.value = data.items.filter(isContainer)
     for (const item of searchResults.value) pathMap.value[item.id] = item.path
   } catch {
@@ -179,7 +179,7 @@ const restoreSelection = async (path: string) => {
   if (!path) return
   try {
     const name = path.split('/').pop() || path
-    const { data } = await searchNodes({ q: name, limit: 50, nodeTypes: CONTAINER_NODE_TYPES })
+    const { data } = await searchNodes({ q: name, limit: 50, nodeTypes: CONTAINER_NODE_TYPES, match: 'title' })
     const match = data.items.find((item) => item.path === path && isContainer(item))
     if (!match) return
     pathMap.value[match.id] = match.path

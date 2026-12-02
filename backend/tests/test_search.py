@@ -1,5 +1,7 @@
 """集合搜索 API 测试。"""
 
+import os
+
 from PIL import Image
 
 
@@ -36,6 +38,59 @@ def test_search_node_types_returns_directories_only(client, gallery):
     assert body["items"][0]["node_type"] == "container"
 
     invalid = client.get("/api/search", params={"q": "loli", "node_types": "nope"})
+    assert invalid.status_code == 400
+
+
+def test_search_title_match_keeps_named_folder_on_first_page(client, gallery):
+    _make_album(gallery, "长篇/aaa/book")
+    _make_album(gallery, "长篇/长篇外传/book")
+    client.post("/api/scan/trigger")
+
+    plain = client.get("/api/search", params={"q": "长篇", "node_types": "container", "limit": 1}).json()
+    assert plain["items"][0]["name"] == "aaa"
+    assert plain["total"] == 3
+
+    matched = client.get(
+        "/api/search",
+        params={"q": "长篇", "node_types": "container", "match": "title", "limit": 1},
+    ).json()
+    assert matched["total"] == 2
+    assert matched["items"][0]["name"] == "长篇"
+    assert matched["items"][0]["path"] == "长篇"
+
+    page = client.get(
+        "/api/search",
+        params={"q": "长篇", "node_types": "container", "match": "title"},
+    ).json()
+    assert [item["name"] for item in page["items"]] == ["长篇", "长篇外传"]
+
+    library = client.get("/api/search", params={"q": "长篇"}).json()
+    assert any(item["path"] == "长篇/aaa" for item in library["items"])
+
+    invalid = client.get("/api/search", params={"q": "长篇", "match": "path"})
+    assert invalid.status_code == 400
+
+
+def test_search_sort_by_name_and_mtime(client, gallery):
+    _make_album(gallery, "b-item")
+    _make_album(gallery, "a-item")
+    os.utime(gallery / "b-item", (1, 1_000))
+    os.utime(gallery / "a-item", (1, 2_000))
+    client.post("/api/scan/trigger")
+
+    by_name = client.get("/api/search", params={"q": "item", "sort_by": "name", "sort_order": "asc"}).json()
+    assert [item["name"] for item in by_name["items"]] == ["a-item", "b-item"]
+
+    by_name_desc = client.get("/api/search", params={"q": "item", "sort_by": "name", "sort_order": "desc"}).json()
+    assert [item["name"] for item in by_name_desc["items"]] == ["b-item", "a-item"]
+
+    by_time = client.get("/api/search", params={"q": "item", "sort_by": "mtime", "sort_order": "desc"}).json()
+    assert [item["name"] for item in by_time["items"]] == ["a-item", "b-item"]
+
+    by_time_asc = client.get("/api/search", params={"q": "item", "sort_by": "mtime", "sort_order": "asc"}).json()
+    assert [item["name"] for item in by_time_asc["items"]] == ["b-item", "a-item"]
+
+    invalid = client.get("/api/search", params={"q": "item", "sort_by": "size"})
     assert invalid.status_code == 400
 
 
