@@ -62,7 +62,20 @@
             新建目录
           </el-button>
           <el-button text size="small" @click="seriesSuggestOpen = true">扫描系列</el-button>
-          <el-button text size="small" @click="onMarkChildren(nodeId)">子文件夹标为系列</el-button>
+          <el-button
+            text
+            size="small"
+            :disabled="nodeId === null || childrenMarkBusy"
+            :loading="childrenMarkBusy"
+            :title="
+              nodeId === null
+                ? '请先进入具体目录（如“长篇”）再使用，避免把分类和作者目录全部标为系列'
+                : undefined
+            "
+            @click="onMarkCurrentChildren"
+          >
+            子文件夹标为系列
+          </el-button>
           <template v-if="nodes.length">
             <span class="float-divider" />
             <el-button text size="small" @click="toggleSelectMode">{{ selectMode ? '取消' : '选择' }}</el-button>
@@ -348,6 +361,7 @@ const selectMode = ref(false)
 const selectedIds = ref<number[]>([])
 const joinOpen = ref(false)
 const seriesSuggestOpen = ref(false)
+const childrenMarkBusy = ref(false)
 const joinNodeIds = ref<number[]>([])
 const orderedSelectedIds = computed(() => {
   const picked = new Set(selectedIds.value)
@@ -527,14 +541,44 @@ const writeSeriesMarks = async (ids: number[], mark: SeriesMark) => {
   }
 }
 
+const onMarkCurrentChildren = () => {
+  void onMarkChildren(nodeId.value, currentNode.value?.name)
+}
+
 const onMarkChildren = async (parentId: number | null, name?: string) => {
-  const target = name ? `「${name}」` : '当前目录'
-  try {
-    await ElMessageBox.confirm(`把${target}的直接子文件夹标为系列？相册不会被标记。`, '标为系列')
-  } catch {
+  if (childrenMarkBusy.value) return
+  if (parentId === null) {
+    ElMessage.warning('请先进入具体目录（如“长篇”）再使用「子文件夹标为系列」')
     return
   }
+  const target = name ? `「${name}」` : '当前目录'
+  childrenMarkBusy.value = true
   try {
+    let folders: NodeItem[]
+    try {
+      const { data } = await fetchNodes(parentId)
+      folders = data.filter((node) => isFolderNode(node))
+    } catch (err) {
+      ElMessage.error(apiErrorMessage(err, '读取子文件夹失败'))
+      return
+    }
+    if (!folders.length) {
+      ElMessage.info('没有可标的子文件夹')
+      return
+    }
+    const notSeriesCount = folders.filter((node) => node.series_mark === 'not_series').length
+    const overwriteHint = notSeriesCount
+      ? `其中 ${notSeriesCount} 个当前标为「不是系列」，也会被改回系列。`
+      : ''
+    try {
+      await ElMessageBox.confirm(
+        `把${target}的直接子文件夹中的 ${folders.length} 个文件夹标为系列？相册不会被标记。${overwriteHint}`,
+        '标为系列',
+        { type: 'warning' },
+      )
+    } catch {
+      return
+    }
     const { data } = await markSeriesChildren(parentId, 'series')
     if (!data.updated) {
       ElMessage.info('没有可标的子文件夹')
@@ -544,6 +588,8 @@ const onMarkChildren = async (parentId: number | null, name?: string) => {
     await refreshAfterSeries()
   } catch (err) {
     ElMessage.error(apiErrorMessage(err, '标记失败'))
+  } finally {
+    childrenMarkBusy.value = false
   }
 }
 

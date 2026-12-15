@@ -40,11 +40,32 @@ def test_chapter_like_names():
     assert is_chapter_like("[汉化组] 第2话", "系列1")
     assert is_chapter_like("作品名 第1话", "作品名")
     assert is_chapter_like("作品名-03", "作品名")
+    # 真实库常见的「章节号在前」写法，父目录名对不上也算章节。
+    assert is_chapter_like("第1話-[作者]-作品名", "其他")
+    assert is_chapter_like("第1-26話-[作者]-作品名", "其他")
+    assert is_chapter_like("ch.2-作品名", "其他")
+    # 带范围、卷、上中下的后缀写法。
+    assert is_chapter_like("作品名-20話", "作品名")
+    assert is_chapter_like("作品名 1-4", "作品名")
+    assert is_chapter_like("作品名 上巻", "作品名")
+    assert is_chapter_like("TS少女ハルキくん総集編・上", "TS少女ハルキくん総集編")
+    assert is_chapter_like("[作者] 第2話", "作品名")
+    assert is_chapter_like("第1話-[Lonely-Church-(鈴音れな)]-生意気メスガキに催眠制裁", "其他")
     assert not is_chapter_like("作品A", "作者")
     assert not is_chapter_like("作品名 第1话", "其他")
+    # 作者目录里的不同作品，章节号在括号外也认不出父目录作品名。
+    assert not is_chapter_like("[作者] 作品A 第1話", "作者")
+    # 作者目录里只是作品编号，不是纯章节号。
+    assert not is_chapter_like("[作者][作品名]01", "作者")
     assert work_stem("作品名 第8话") == work_stem("作品名")
     assert work_stem("第3话") == ""
     assert work_stem("[汉化组][C99] 作品名 第1话") == work_stem("作品名")
+    assert work_stem("第1話-作品名") == work_stem("作品名")
+    assert work_stem("[8cm] レンタル水泳部カノジョ 第8話") == work_stem(
+        "[8cm]-レンタル水泳部カノジョ1-4"
+    )
+    assert work_stem("作品名&#124;副标题") == work_stem("作品名 副标题")
+    assert work_stem("[封存个人汉化(主要是拼接)] 作品名") == work_stem("作品名")
 
 
 def test_suggest_only_chapter_folders(client, gallery):
@@ -60,6 +81,47 @@ def test_suggest_only_chapter_folders(client, gallery):
     assert "下载" not in paths
     assert "散装" not in paths
     assert nodes["长篇"]["series_mark"] is None
+
+
+def test_suggest_chapter_prefix_and_range(client, gallery):
+    _touch(gallery / "长篇" / "[作者]-作品名-1-3" / "第1話-[作者]-作品名")
+    _touch(gallery / "长篇" / "[作者]-作品名-1-3" / "第2話-[作者]-作品名")
+    _touch(gallery / "长篇" / "[作者]-作品名-1-3" / "第3話-[作者]-作品名")
+    _touch(gallery / "作品" / "作品 上巻")
+    _touch(gallery / "作品" / "作品 下巻")
+    _touch(gallery / "作者" / "作品A")
+    _touch(gallery / "作者" / "作品B")
+    _touch(gallery / "作者二" / "[作者二] 作品甲 第1話")
+    _touch(gallery / "作者二" / "[作者二] 作品乙 第2話")
+    _touch(gallery / "作者三" / "[作者三][作品丙]01")
+    _touch(gallery / "作者三" / "[作者三][作品丙]02")
+    client.post("/api/scan/trigger")
+
+    paths = {item["path"] for item in client.get("/api/nodes/series-suggestions").json()["items"]}
+    assert paths == {"长篇/[作者]-作品名-1-3", "作品"}
+    assert "长篇" not in paths
+    assert "作者" not in paths
+    assert "作者二" not in paths
+    assert "作者三" not in paths
+
+
+def test_suggest_author_folder_with_prefix_chapters_is_skipped(client, gallery):
+    _touch(gallery / "作者四" / "第1話-[作者四]-作品A")
+    _touch(gallery / "作者四" / "第2話-[作者四]-作品B")
+    _touch(gallery / "作者五" / "第3話-[作者五]-作品C")
+    _touch(gallery / "作者五" / "第4話-[作者五]-作品D")
+    client.post("/api/scan/trigger")
+    assert client.get("/api/nodes/series-suggestions").json()["items"] == []
+
+
+def test_suggest_shared_work_without_chapter_marker(client, gallery):
+    _touch(gallery / "水蓮の宿" / "[水蓮の宿 (浅川)] 夏のヤリなおし1-5 総集編")
+    _touch(gallery / "水蓮の宿" / "[水蓮の宿 (浅川)] 夏のヤリなおし6 -夏と田舎と幼馴染の妹-")
+    _touch(gallery / "援助交配" / "[作者] 援助交配12-[中国翻訳]-[DL版]")
+    _touch(gallery / "援助交配" / "[作者] 援助交配13-[中国翻訳]-[DL版]")
+    client.post("/api/scan/trigger")
+    paths = {item["path"] for item in client.get("/api/nodes/series-suggestions").json()["items"]}
+    assert paths == {"水蓮の宿", "援助交配"}
 
 
 def test_apply_mark_skips_albums_and_hides_from_suggest(client, gallery):
@@ -158,6 +220,24 @@ def test_recommend_uses_shared_chapter_stem(client, gallery):
     assert unmarked.status_code == 200
     hidden = client.post("/api/download/series-paths", json={"titles": ["海边 第8话"]}).json()
     assert hidden["matches"] == []
+
+
+def test_recommend_path_with_chapter_prefix(client, gallery):
+    _touch(gallery / "[作者]-作品名-1-2" / "第1話-[作者]-作品名")
+    _touch(gallery / "[作者]-作品名-1-2" / "第2話-[作者]-作品名")
+    _touch(gallery / "系列P" / "第1話-[作者]-外传")
+    _touch(gallery / "系列P" / "第2話-[作者]-外传")
+    client.post("/api/scan/trigger")
+    nodes = _scan_index(client)
+    client.post(
+        "/api/nodes/series-marks",
+        json={"ids": [nodes["[作者]-作品名-1-2"]["id"], nodes["系列P"]["id"]], "mark": "series"},
+    )
+    by_name = client.post("/api/download/series-paths", json={"titles": ["[作者] 作品名 第8話"]}).json()
+    assert [item["path"] for item in by_name["matches"]] == ["[作者]-作品名-1-2"]
+
+    shared = client.post("/api/download/series-paths", json={"titles": ["[作者] 外传 第8話"]}).json()
+    assert [item["path"] for item in shared["matches"]] == ["系列P"]
 
 
 def _scan_index(client) -> dict[str, dict]:
