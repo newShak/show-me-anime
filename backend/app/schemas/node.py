@@ -1,5 +1,7 @@
 """节点与相册相关 DTO。"""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -15,6 +17,7 @@ class NodeResponse(BaseModel):
     archive_count: int = 0
     cover_rel_path: str | None = None
     cover_manual: bool = False
+    series_mark: str | None = None
     dir_mtime: float | None = None
     created_at: float | None = None
 
@@ -83,3 +86,30 @@ class NodeMkdirResponse(BaseModel):
     id: int
     path: str
     name: str
+
+
+class SeriesMarkUpdate(BaseModel):
+    ids: list[int] = Field(min_length=1)
+    mark: Literal["series", "not_series"] | None
+
+
+class SeriesMarkChildren(BaseModel):
+    parent_id: int | None = None
+    mark: Literal["series", "not_series"] = "series"
+
+
+class SeriesMarkResult(BaseModel):
+    updated: int
+    skipped: int = 0
+
+
+class SeriesSuggestion(BaseModel):
+    node_id: int
+    name: str
+    path: str
+    chapter_count: int
+    chapter_names: list[str]
+
+
+class SeriesSuggestionList(BaseModel):
+    items: list[SeriesSuggestion]

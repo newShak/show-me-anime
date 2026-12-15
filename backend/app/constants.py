@@ -4,6 +4,9 @@ CONTAINER = "container"
 ALBUM = "album"
 BOTH = "both"
 
+SERIES_MARK_SERIES = "series"
+SERIES_MARK_NOT = "not_series"
+
 SOURCE_FOLDER = "folder"
 SOURCE_ZIP = "zip"
 

@@ -55,6 +55,7 @@
       <el-form label-width="88px">
         <el-form-item label="保存到">
           <DownloadPathPicker v-model="parentPath" :hint="targetHint" />
+          <SeriesPathSuggest :titles="seriesTitles" @pick="parentPath = $event" />
         </el-form-item>
         <el-form-item label="标签">
           <DownloadTagSection ref="tagSectionRef" :remote-tags="detail.tags" />
@@ -102,6 +103,7 @@ import {
 import { apiErrorMessage, isRequestTimeout } from '@/api/http'
 import DownloadJobProgress from '@/components/DownloadJobProgress.vue'
 import DownloadPathPicker from '@/components/DownloadPathPicker.vue'
+import SeriesPathSuggest from '@/components/SeriesPathSuggest.vue'
 import DownloadTagSection from '@/components/DownloadTagSection.vue'
 import { useDialogWidth } from '@/composables/useDialogWidth'
 import { useJobPolling } from '@/composables/useJobPolling'
@@ -186,6 +188,11 @@ const targetPath = computed(() => {
 })
 
 const chapterTitle = (ch: RemoteChapter) => `第${ch.index}話 ${ch.name}`
+
+const seriesTitles = computed(() => {
+  const title = detail.value?.title.replace(/<[^>]+>/g, '').trim()
+  return title ? [title] : []
+})
 
 const targetHint = computed(() => {
   if (!targetPath.value) return ''

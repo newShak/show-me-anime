@@ -9,6 +9,7 @@
     <el-form v-if="!jobs.length" label-width="88px">
       <el-form-item label="保存到">
         <DownloadPathPicker v-model="parentPath" :hint="batchHint" />
+        <SeriesPathSuggest :titles="seriesTitles" @pick="parentPath = $event" />
       </el-form-item>
     </el-form>
     <div v-if="jobs.length" class="jobs-wrap">
@@ -42,6 +43,7 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import DownloadJobProgress from '@/components/DownloadJobProgress.vue'
 import DownloadPathPicker from '@/components/DownloadPathPicker.vue'
+import SeriesPathSuggest from '@/components/SeriesPathSuggest.vue'
 import { useDialogWidth } from '@/composables/useDialogWidth'
 import { useJobPolling } from '@/composables/useJobPolling'
 import { getDownloadParentPath, saveDownloadParentPath } from '@/composables/useDownloadParentPath'
@@ -70,6 +72,8 @@ const batchHint = computed(() => {
 })
 
 const stripTitle = (title: string) => title.replace(/<[^>]+>/g, '')
+
+const seriesTitles = computed(() => props.items.map((item) => stripTitle(item.title)).filter(Boolean))
 
 const onSubmit = async () => {
   if (!props.items.length) return

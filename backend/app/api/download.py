@@ -21,6 +21,9 @@ from app.schemas.download import (
     RemoteChapterResponse,
     RemoteDetailResponse,
     RemotePreviewBatchResponse,
+    SeriesPathListResponse,
+    SeriesPathMatchResponse,
+    SeriesPathQuery,
     RemoteSearchResponse,
     RemoteBrowseResponse,
     BrowseNavItemResponse,
@@ -48,6 +51,7 @@ from app.services.download.records import count_failed_records, list_records
 from app.services.download.registry import get_adapter, list_sources
 from app.services.download.size import record_size_bytes
 from app.services.download.transfer import is_job_resumable
+from app.services.series_mark import recommend_series_paths
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/download", tags=["download"])
@@ -332,6 +336,16 @@ def download_preview(
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"preview fetch failed: {exc}") from exc
     return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.post("/series-paths", response_model=SeriesPathListResponse)
+def series_paths(body: SeriesPathQuery, db: Session = Depends(get_db)) -> SeriesPathListResponse:
+    """按标题在已标系列目录里找推荐保存位置。不改动默认路径。"""
+    matches = [
+        SeriesPathMatchResponse(node_id=item.node_id, name=item.name, path=item.path)
+        for item in recommend_series_paths(db, body.titles)
+    ]
+    return SeriesPathListResponse(matches=matches)
 
 
 @router.post("/jobs", response_model=DownloadJobResponse)

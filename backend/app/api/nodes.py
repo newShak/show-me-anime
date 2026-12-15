@@ -27,6 +27,11 @@ from app.schemas.node import (
     NodeResponse,
     NodeUpdate,
     RecentNodesResponse,
+    SeriesMarkChildren,
+    SeriesMarkResult,
+    SeriesMarkUpdate,
+    SeriesSuggestion,
+    SeriesSuggestionList,
 )
 from app.schemas.progress import ProgressResponse, ProgressUpdate
 from app.services.album_reader import AlbumReader, get_album_reader
@@ -41,6 +46,11 @@ from app.services.node_delete import delete_nodes
 from app.services.node_mkdir import mkdir_node
 from app.services.node_move import move_nodes
 from app.services.node_sort import SORT_FIELDS, SORT_ORDERS, sort_nodes
+from app.services.series_mark import (
+    apply_series_marks,
+    mark_series_children,
+    suggest_series,
+)
 from app.services.thumbnail import get_or_create_thumbnail, get_or_create_thumbnail_bytes
 
 router = APIRouter(tags=["nodes"])
@@ -158,6 +168,44 @@ def batch_nodes(
     order = {node_id: idx for idx, node_id in enumerate(node_ids)}
     nodes.sort(key=lambda n: order.get(n.id, len(node_ids)))
     return nodes
+
+
+@router.get("/nodes/series-suggestions", response_model=SeriesSuggestionList)
+def series_suggestions(db: Session = Depends(get_db)) -> SeriesSuggestionList:
+    """用规则列出还没打标、看起来像系列的文件夹。"""
+    items = [
+        SeriesSuggestion(
+            node_id=item.node_id,
+            name=item.name,
+            path=item.path,
+            chapter_count=item.chapter_count,
+            chapter_names=list(item.chapter_names),
+        )
+        for item in suggest_series(db)
+    ]
+    return SeriesSuggestionList(items=items)
+
+
+@router.post("/nodes/series-marks", response_model=SeriesMarkResult)
+def update_series_marks(body: SeriesMarkUpdate, db: Session = Depends(get_db)) -> SeriesMarkResult:
+    """确认把选中的文件夹标为系列、不是系列，或清除标记。"""
+    try:
+        updated, skipped = apply_series_marks(db, body.ids, body.mark)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return SeriesMarkResult(updated=updated, skipped=skipped)
+
+
+@router.post("/nodes/series-marks/children", response_model=SeriesMarkResult)
+def update_series_mark_children(body: SeriesMarkChildren, db: Session = Depends(get_db)) -> SeriesMarkResult:
+    """把某个目录的直接子文件夹标为系列。"""
+    try:
+        updated = mark_series_children(db, body.parent_id, body.mark)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return SeriesMarkResult(updated=updated, skipped=0)
 
 
 @router.get("/nodes/{node_id}/ancestors", response_model=list[NodeResponse])

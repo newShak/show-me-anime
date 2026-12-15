@@ -77,6 +77,20 @@ class RemotePreviewBatchResponse(BaseModel):
     has_more: bool
 
 
+class SeriesPathQuery(BaseModel):
+    titles: list[str] = Field(min_length=1, max_length=50)
+
+
+class SeriesPathMatchResponse(BaseModel):
+    node_id: int
+    name: str
+    path: str
+
+
+class SeriesPathListResponse(BaseModel):
+    matches: list[SeriesPathMatchResponse]
+
+
 class DownloadJobCreate(BaseModel):
     source: str = "wnacg"
     album_id: str

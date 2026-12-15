@@ -12,6 +12,7 @@ import type {
   DownloadSource,
   ProxyTestResult,
   RemoteDetail,
+  SeriesPathMatch,
   RemotePreviewBatch,
   RemoteBrowseResult,
   RemoteSearchResult,
@@ -80,6 +81,9 @@ export const fetchRemotePreviews = (source: string, id: string, offset: number, 
 
 export const remoteCoverUrl = (source: string, id: string, v?: number) =>
   `/api/download/cover?source=${encodeURIComponent(source)}&id=${encodeURIComponent(id)}${v != null ? `&v=${v}` : ''}`
+
+export const suggestSeriesPaths = (titles: string[]) =>
+  http.post<{ matches: SeriesPathMatch[] }>('/download/series-paths', { titles })
 
 export const createDownloadJob = (body: DownloadJobCreate) =>
   http.post<DownloadJob>('/download/jobs', body)

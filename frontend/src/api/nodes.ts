@@ -1,6 +1,6 @@
 import { http } from './http'
 import type { NodeSort } from '@/composables/useNodeSort'
-import type { CoverCandidateList, ImageList, NodeBatchDeleteResult, NodeItem, NodeMkdirPayload, NodeMkdirResult, NodeMovePayload, NodeMoveResult, NodeUpdate, RecentNodesResult } from '@/types/node'
+import type { CoverCandidateList, ImageList, NodeBatchDeleteResult, NodeItem, NodeMkdirPayload, NodeMkdirResult, NodeMovePayload, NodeMoveResult, NodeUpdate, RecentNodesResult, SeriesMark, SeriesMarkResult, SeriesSuggestionList } from '@/types/node'
 import type { ReadProgress } from '@/types/progress'
 
 export const fetchNodes = (parentId?: number, sort?: NodeSort) =>
@@ -67,3 +67,11 @@ export const moveNodes = (body: NodeMovePayload) =>
 
 export const createNodeDir = (body: NodeMkdirPayload) =>
   http.post<NodeMkdirResult>('/nodes/mkdir', body)
+
+export const fetchSeriesSuggestions = () => http.get<SeriesSuggestionList>('/nodes/series-suggestions')
+
+export const applySeriesMarks = (ids: number[], mark: SeriesMark) =>
+  http.post<SeriesMarkResult>('/nodes/series-marks', { ids, mark })
+
+export const markSeriesChildren = (parentId: number | null, mark: Exclude<SeriesMark, null> = 'series') =>
+  http.post<SeriesMarkResult>('/nodes/series-marks/children', { parent_id: parentId, mark })

@@ -89,6 +89,12 @@
       <button type="button" @click="pickMenu('edit')">编辑</button>
       <button type="button" @click="pickMenu('add-tags')">标签</button>
       <button type="button" @click="pickMenu('join-collection')">加入合集</button>
+      <template v-if="seriesActions && menu && isFolder(menu.node)">
+        <button v-if="menu.node.series_mark !== 'series'" type="button" @click="pickMenu('mark-series')">标为系列</button>
+        <button v-if="menu.node.series_mark !== 'not_series'" type="button" @click="pickMenu('mark-not-series')">不是系列</button>
+        <button v-if="menu.node.series_mark" type="button" @click="pickMenu('clear-series')">清除标记</button>
+        <button type="button" @click="pickMenu('mark-children')">子文件夹标为系列</button>
+      </template>
       <button type="button" @click="pickMenu('move')">移动到…</button>
       <button type="button" class="danger" @click="pickMenu('delete')">删除</button>
     </div>
@@ -115,8 +121,9 @@ const props = withDefaults(
     showMenu?: boolean
     showFavorite?: boolean
     favoriteIds?: number[]
+    seriesActions?: boolean
   }>(),
-  { showMenu: true, showFavorite: true },
+  { showMenu: true, showFavorite: true, seriesActions: false },
 )
 
 const emit = defineEmits<{
@@ -127,6 +134,8 @@ const emit = defineEmits<{
   'join-collection': [node: NodeItem]
   move: [node: NodeItem]
   delete: [node: NodeItem]
+  'series-mark': [node: NodeItem, mark: 'series' | 'not_series' | null]
+  'series-children': [node: NodeItem]
   'toggle-favorite': [node: NodeItem]
   'tag-click': [tag: TagItem]
 }>()
@@ -142,6 +151,7 @@ const MENU_GAP = 4
 const VIEW_PAD = 8
 const MENU_EST_W = 120
 const MENU_EST_H = 192
+const MENU_EST_H_SERIES = 320
 
 const menu = ref<{ node: NodeItem } | null>(null)
 const menuAnchor = ref<HTMLElement | null>(null)
@@ -200,7 +210,8 @@ const placeMenu = () => {
 const openMenu = (node: NodeItem, e: MouseEvent) => {
   const el = e.currentTarget as HTMLElement
   menuAnchor.value = el
-  layoutMenu(el.getBoundingClientRect(), MENU_EST_W, MENU_EST_H)
+  const estimate = props.seriesActions && isFolder(node) ? MENU_EST_H_SERIES : MENU_EST_H
+  layoutMenu(el.getBoundingClientRect(), MENU_EST_W, estimate)
   menu.value = { node }
   nextTick(placeMenu)
 }
@@ -256,7 +267,13 @@ const onMenu = (node: NodeItem, cmd: string) => {
   else if (cmd === 'add-tags') emit('add-tags', node)
   else if (cmd === 'join-collection') emit('join-collection', node)
   else if (cmd === 'move') emit('move', node)
+  else if (cmd === 'mark-series') emit('series-mark', node, 'series')
+  else if (cmd === 'mark-not-series') emit('series-mark', node, 'not_series')
+  else if (cmd === 'clear-series') emit('series-mark', node, null)
+  else if (cmd === 'mark-children') emit('series-children', node)
 }
+
+const isFolder = (node: NodeItem) => node.node_type === 'container' || node.node_type === 'both'
 
 const onCardClick = (node: NodeItem) => {
   if (props.selectable) emit('toggle', node.id)
@@ -265,6 +282,7 @@ const onCardClick = (node: NodeItem) => {
 
 const subText = (node: NodeItem) => {
   const parts: string[] = []
+  if (node.series_mark === 'series') parts.push('系列')
   if (node.node_type !== 'container' && node.image_count > 0) parts.push(`${node.image_count} 张`)
   if (node.subdir_count > 0) parts.push(`${node.subdir_count} 个文件夹`)
   if (node.archive_count > 0) parts.push(`${node.archive_count} 个压缩包`)

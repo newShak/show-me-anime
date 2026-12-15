@@ -61,6 +61,8 @@
           >
             新建目录
           </el-button>
+          <el-button text size="small" @click="seriesSuggestOpen = true">扫描系列</el-button>
+          <el-button text size="small" @click="onMarkChildren(nodeId)">子文件夹标为系列</el-button>
           <template v-if="nodes.length">
             <span class="float-divider" />
             <el-button text size="small" @click="toggleSelectMode">{{ selectMode ? '取消' : '选择' }}</el-button>
@@ -92,6 +94,18 @@
               >
                 加入合集{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
               </el-button>
+              <el-dropdown trigger="click" :disabled="!selectedFolderIds.length" @command="onSeriesCommand">
+                <el-button text size="small" :disabled="!selectedFolderIds.length">
+                  系列{{ selectedFolderIds.length ? ` (${selectedFolderIds.length})` : '' }}
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="series">标为系列</el-dropdown-item>
+                    <el-dropdown-item command="not_series">不是系列</el-dropdown-item>
+                    <el-dropdown-item command="clear">清除标记</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
               <el-button
                 text
                 size="small"
@@ -191,6 +205,7 @@
                 :favorite-ids="favoriteIds"
                 show-menu
                 show-favorite
+                series-actions
                 @toggle="toggleSelect"
                 @open="onOpenNode"
                 @toggle-favorite="onToggleFavorite"
@@ -199,6 +214,8 @@
                 @tag-click="onGridTagClick"
                 @move="(node) => openMovePicker([node.id])"
                 @join-collection="(node) => openJoin([node.id])"
+                @series-mark="onSeriesMark"
+                @series-children="(node) => onMarkChildren(node.id, node.name)"
                 @delete="onDeleteNode"
               />
             </template>
@@ -214,6 +231,7 @@
                   :favorite-ids="favoriteIds"
                   show-menu
                   show-favorite
+                  series-actions
                   @toggle="toggleSelect"
                   @open="onOpenNode"
                   @toggle-favorite="onToggleFavorite"
@@ -222,6 +240,8 @@
                   @tag-click="onGridTagClick"
                   @move="(node) => openMovePicker([node.id])"
                   @join-collection="(node) => openJoin([node.id])"
+                  @series-mark="onSeriesMark"
+                  @series-children="(node) => onMarkChildren(node.id, node.name)"
                   @delete="onDeleteNode"
                 />
               </KeepAlive>
@@ -233,6 +253,7 @@
 
     <NodeEditDialog v-model="editOpen" :node="editNode" @saved="onEditSaved" @closed="editNode = null" />
     <CollectionJoinDialog v-model="joinOpen" :node-ids="joinNodeIds" />
+    <SeriesSuggestDialog v-model="seriesSuggestOpen" @done="onSeriesDone" />
 
     <TagPickerDialog
       v-model="tagPickerOpen"
@@ -266,6 +287,7 @@ import SearchBar from '@/components/SearchBar.vue'
 import TagSelect from '@/components/TagSelect.vue'
 import AlbumGrid from '@/components/AlbumGrid.vue'
 import CollectionJoinDialog from '@/components/CollectionJoinDialog.vue'
+import SeriesSuggestDialog from '@/components/SeriesSuggestDialog.vue'
 import BreadcrumbNav from '@/components/BreadcrumbNav.vue'
 import ImageGrid from '@/components/ImageGrid.vue'
 import NodeTree from '@/components/NodeTree.vue'
@@ -279,8 +301,10 @@ import {
   fetchNodes,
   fetchNodesProgress,
   fetchProgress,
+  applySeriesMarks,
   createNodeDir,
   deleteNodes,
+  markSeriesChildren,
   moveNodes,
 } from '@/api/nodes'
 import { batchAddNodeTags, fetchNodesTags, fetchTags, removeNodeTag } from '@/api/tags'
@@ -306,7 +330,7 @@ import {
   useTagSearchNavigate,
 } from '@/composables/useTagSearchNavigate'
 import { parseTagSearchMode, TAG_SEARCH_MODE_OPTIONS, type TagSearchMode } from '@/types/search'
-import type { ImageItem, NodeItem } from '@/types/node'
+import type { ImageItem, NodeItem, SeriesMark } from '@/types/node'
 import type { TagItem } from '@/types/tag'
 
 type Crumb = { id: number | null; name: string }
@@ -323,6 +347,7 @@ const editNode = ref<NodeItem | null>(null)
 const selectMode = ref(false)
 const selectedIds = ref<number[]>([])
 const joinOpen = ref(false)
+const seriesSuggestOpen = ref(false)
 const joinNodeIds = ref<number[]>([])
 const orderedSelectedIds = computed(() => {
   const picked = new Set(selectedIds.value)
@@ -466,6 +491,65 @@ const canMkdir = computed(() => {
 const allSelected = computed(
   () => nodes.value.length > 0 && selectedIds.value.length === nodes.value.length,
 )
+
+const isFolderNode = (node: NodeItem) => node.node_type === 'container' || node.node_type === 'both'
+
+const selectedFolderIds = computed(() =>
+  nodes.value.filter((node) => selectedIds.value.includes(node.id) && isFolderNode(node)).map((node) => node.id),
+)
+
+const refreshAfterSeries = async () => {
+  clearBrowseViewCache()
+  await loadView(nodeId.value)
+}
+
+const onSeriesMark = async (node: NodeItem, mark: SeriesMark) => {
+  await writeSeriesMarks([node.id], mark)
+}
+
+const onSeriesCommand = (command: string) => {
+  const mark: SeriesMark = command === 'series' ? 'series' : command === 'not_series' ? 'not_series' : null
+  void writeSeriesMarks(selectedFolderIds.value, mark)
+}
+
+const writeSeriesMarks = async (ids: number[], mark: SeriesMark) => {
+  if (!ids.length) {
+    ElMessage.warning('请选择文件夹')
+    return
+  }
+  try {
+    const { data } = await applySeriesMarks(ids, mark)
+    const label = mark === 'series' ? '已标为系列' : mark === 'not_series' ? '已标为不是系列' : '已清除标记'
+    ElMessage.success(`${label} ${data.updated} 个`)
+    await refreshAfterSeries()
+  } catch (err) {
+    ElMessage.error(apiErrorMessage(err, '标记失败'))
+  }
+}
+
+const onMarkChildren = async (parentId: number | null, name?: string) => {
+  const target = name ? `「${name}」` : '当前目录'
+  try {
+    await ElMessageBox.confirm(`把${target}的直接子文件夹标为系列？相册不会被标记。`, '标为系列')
+  } catch {
+    return
+  }
+  try {
+    const { data } = await markSeriesChildren(parentId, 'series')
+    if (!data.updated) {
+      ElMessage.info('没有可标的子文件夹')
+      return
+    }
+    ElMessage.success(`已标为系列 ${data.updated} 个文件夹`)
+    await refreshAfterSeries()
+  } catch (err) {
+    ElMessage.error(apiErrorMessage(err, '标记失败'))
+  }
+}
+
+const onSeriesDone = () => {
+  void refreshAfterSeries()
+}
 
 const clearSelection = () => {
   selectMode.value = false

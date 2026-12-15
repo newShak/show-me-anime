@@ -119,6 +119,8 @@ class Scanner:
                     if not node.cover_manual:
                         node.cover_rel_path = meta["cover_rel_path"]
                     node.dir_mtime = meta["dir_mtime"]
+                    if node.node_type == constants.ALBUM:
+                        node.series_mark = None
                     node.updated_at = time.time()
                     job.updated += 1
                     sync_node_search_index(db, node)

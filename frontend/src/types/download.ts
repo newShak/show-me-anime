@@ -164,3 +164,9 @@ export type ProxyTestResult = {
   ok: boolean
   message: string
 }
+
+export type SeriesPathMatch = {
+  node_id: number
+  name: string
+  path: string
+}

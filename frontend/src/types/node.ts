@@ -10,6 +10,7 @@ export type NodeItem = {
   archive_count: number
   cover_rel_path: string | null
   cover_manual: boolean
+  series_mark?: string | null
   dir_mtime?: number | null
   created_at?: number | null
 }
@@ -67,6 +68,25 @@ export type NodeMkdirResult = {
 export type NodeMoveResult = {
   moved: number
   errors: string[]
+}
+
+export type SeriesMark = 'series' | 'not_series' | null
+
+export type SeriesMarkResult = {
+  updated: number
+  skipped: number
+}
+
+export type SeriesSuggestion = {
+  node_id: number
+  name: string
+  path: string
+  chapter_count: number
+  chapter_names: string[]
+}
+
+export type SeriesSuggestionList = {
+  items: SeriesSuggestion[]
 }
 
 export type ScanJob = {
