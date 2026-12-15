@@ -40,6 +40,9 @@ declare module 'vue' {
     ElDatePicker: typeof import('element-plus/es')['ElDatePicker']
     ElDialog: typeof import('element-plus/es')['ElDialog']
     ElDrawer: typeof import('element-plus/es')['ElDrawer']
+    ElDropdown: typeof import('element-plus/es')['ElDropdown']
+    ElDropdownItem: typeof import('element-plus/es')['ElDropdownItem']
+    ElDropdownMenu: typeof import('element-plus/es')['ElDropdownMenu']
     ElEmpty: typeof import('element-plus/es')['ElEmpty']
     ElForm: typeof import('element-plus/es')['ElForm']
     ElFormItem: typeof import('element-plus/es')['ElFormItem']
@@ -74,6 +77,8 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     ScrollViewer: typeof import('./src/components/ScrollViewer.vue')['default']
     SearchBar: typeof import('./src/components/SearchBar.vue')['default']
+    SeriesPathSuggest: typeof import('./src/components/SeriesPathSuggest.vue')['default']
+    SeriesSuggestDialog: typeof import('./src/components/SeriesSuggestDialog.vue')['default']
     TagPickerDialog: typeof import('./src/components/TagPickerDialog.vue')['default']
     TagSelect: typeof import('./src/components/TagSelect.vue')['default']
   }
