@@ -31,6 +31,7 @@ from app.schemas.node import (
     SeriesMarkResult,
     SeriesMarkUpdate,
     SeriesSuggestion,
+    SeriesSuggestionCover,
     SeriesSuggestionList,
 )
 from app.schemas.progress import ProgressResponse, ProgressUpdate
@@ -180,6 +181,14 @@ def series_suggestions(db: Session = Depends(get_db)) -> SeriesSuggestionList:
             path=item.path,
             chapter_count=item.chapter_count,
             chapter_names=list(item.chapter_names),
+            covers=[
+                SeriesSuggestionCover(
+                    node_id=cover.node_id,
+                    name=cover.name,
+                    cover_rel_path=cover.cover_rel_path,
+                )
+                for cover in item.covers
+            ],
         )
         for item in suggest_series(db)
     ]

@@ -103,12 +103,19 @@ class SeriesMarkResult(BaseModel):
     skipped: int = 0
 
 
+class SeriesSuggestionCover(BaseModel):
+    node_id: int
+    name: str
+    cover_rel_path: str | None = None
+
+
 class SeriesSuggestion(BaseModel):
     node_id: int
     name: str
     path: str
     chapter_count: int
     chapter_names: list[str]
+    covers: list[SeriesSuggestionCover] = []
 
 
 class SeriesSuggestionList(BaseModel):

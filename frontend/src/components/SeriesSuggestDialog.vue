@@ -2,23 +2,43 @@
   <el-dialog
     :model-value="modelValue"
     title="扫描系列"
-    width="min(720px, 92vw)"
+    width="min(860px, 94vw)"
     @close="emit('update:modelValue', false)"
   >
     <el-skeleton v-if="loading || !loaded" :rows="4" animated />
     <el-empty v-else-if="!items.length" description="没有可标为系列的目录" />
     <div v-else class="list">
-      <p class="hint">只列出还没打标、并且子文件夹像章节的目录。关掉窗口不会写入。</p>
+      <div class="toolbar">
+        <el-checkbox
+          :model-value="allPicked"
+          :indeterminate="somePicked"
+          :disabled="writing"
+          @change="(value: boolean | string | number) => toggleAll(Boolean(value))"
+        >
+          全选
+        </el-checkbox>
+        <p class="hint">封面是各话的前几张。关掉窗口不会写入。</p>
+      </div>
       <div v-for="item in items" :key="item.node_id" class="row">
         <el-checkbox
           :model-value="picked.has(item.node_id)"
           @change="(value: boolean | string | number) => setPicked(item.node_id, Boolean(value))"
         />
-        <span class="name" :title="item.name">{{ item.name }}</span>
-        <span class="path" :title="item.path">{{ item.path }}</span>
-        <span class="chapters" :title="item.chapter_names.join('、')">
-          {{ item.chapter_count }} 话 · {{ previewNames(item) }}
-        </span>
+        <div class="covers">
+          <div v-for="cover in item.covers" :key="cover.node_id" class="thumb" :title="cover.name">
+            <LazyCover :src="coverSrc(cover)" />
+          </div>
+          <span v-if="item.chapter_count > item.covers.length" class="more">
+            +{{ item.chapter_count - item.covers.length }}
+          </span>
+        </div>
+        <div class="meta">
+          <div class="name" :title="item.name">{{ item.name }}</div>
+          <div class="path" :title="item.path">{{ item.path }}</div>
+          <div class="chapters" :title="item.chapter_names.join('、')">
+            {{ item.chapter_count }} 话 · {{ previewNames(item) }}
+          </div>
+        </div>
       </div>
     </div>
     <template #footer>
@@ -30,11 +50,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { applySeriesMarks, fetchSeriesSuggestions } from '@/api/nodes'
+import LazyCover from '@/components/LazyCover.vue'
+import { applySeriesMarks, coverThumbUrl, fetchSeriesSuggestions } from '@/api/nodes'
 import { apiErrorMessage } from '@/api/http'
-import type { SeriesMark, SeriesSuggestion } from '@/types/node'
+import type { SeriesMark, SeriesSuggestion, SeriesSuggestionCover } from '@/types/node'
 
 const props = defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{
@@ -48,16 +69,28 @@ const writing = ref(false)
 const items = ref<SeriesSuggestion[]>([])
 const picked = ref(new Set<number>())
 
+const allPicked = computed(
+  () => items.value.length > 0 && items.value.every((item) => picked.value.has(item.node_id)),
+)
+const somePicked = computed(() => picked.value.size > 0 && !allPicked.value)
+
 const previewNames = (item: SeriesSuggestion) => {
   const text = item.chapter_names.join('、')
   return item.chapter_count > item.chapter_names.length ? `${text} 等` : text
 }
+
+const coverSrc = (cover: SeriesSuggestionCover) =>
+  cover.cover_rel_path ? coverThumbUrl(cover.node_id, cover.cover_rel_path) : ''
 
 const setPicked = (id: number, on: boolean) => {
   const next = new Set(picked.value)
   if (on) next.add(id)
   else next.delete(id)
   picked.value = next
+}
+
+const toggleAll = (on: boolean) => {
+  picked.value = on ? new Set(items.value.map((item) => item.node_id)) : new Set()
 }
 
 const load = async () => {
@@ -103,8 +136,14 @@ watch(
 </script>
 
 <style scoped>
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .hint {
-  margin: 0 0 12px;
+  margin: 0;
   color: var(--el-text-color-secondary);
   font-size: 13px;
 }
@@ -112,16 +151,48 @@ watch(
 .list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 420px;
+  gap: 12px;
+  max-height: 62vh;
   overflow: auto;
 }
 
 .row {
   display: grid;
-  grid-template-columns: auto minmax(80px, 140px) minmax(120px, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 8px 12px;
+  align-items: start;
+}
+
+.row > :deep(.el-checkbox) {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.covers {
+  display: flex;
+  gap: 6px;
   align-items: center;
+  min-width: 0;
+  overflow: auto;
+}
+
+.thumb {
+  width: 54px;
+  flex: 0 0 54px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--app-cover-bg);
+}
+
+.more {
+  flex: 0 0 auto;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+
+.meta {
+  grid-column: 2;
+  min-width: 0;
 }
 
 .name,
@@ -136,9 +207,5 @@ watch(
 .chapters {
   color: var(--el-text-color-secondary);
   font-size: 13px;
-}
-
-.chapters {
-  grid-column: 2 / -1;
 }
 </style>

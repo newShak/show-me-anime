@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 FOLDER_TYPES = (CONTAINER, BOTH)
 CHAPTER_TYPES = (ALBUM, BOTH)
 _NAME_LIMIT = 12
+_COVER_LIMIT = 6
 
 _OPEN_BRACKETS = "[【(（"
 _CLOSE_BRACKETS = "]】)）"
@@ -92,6 +93,15 @@ _DIGIT_RE = re.compile(r"\d+(?:\.\d+)?")
 
 
 @dataclass(frozen=True)
+class SeriesCover:
+    """建议清单里展示的一话封面。"""
+
+    node_id: int
+    name: str
+    cover_rel_path: str | None
+
+
+@dataclass(frozen=True)
 class SeriesCandidate:
     """一条待确认的系列目录。"""
 
@@ -100,6 +110,7 @@ class SeriesCandidate:
     path: str
     chapter_count: int
     chapter_names: tuple[str, ...]
+    covers: tuple[SeriesCover, ...]
 
 
 @dataclass(frozen=True)
@@ -433,7 +444,12 @@ def suggest_series(db: Session) -> list[SeriesCandidate]:
         matched = _chapter_albums(grouped.get(node.id, []), node.name)
         if not matched:
             continue
-        names = tuple(sorted((child.name for child in matched), key=natural_sort_key))
+        ordered = sorted(matched, key=lambda child: natural_sort_key(child.name))
+        names = tuple(child.name for child in ordered)
+        covers = tuple(
+            SeriesCover(child.id, child.name, child.cover_rel_path)
+            for child in ordered[:_COVER_LIMIT]
+        )
         items.append(
             SeriesCandidate(
                 node_id=node.id,
@@ -441,6 +457,7 @@ def suggest_series(db: Session) -> list[SeriesCandidate]:
                 path=node.path,
                 chapter_count=len(names),
                 chapter_names=names[:_NAME_LIMIT],
+                covers=covers,
             )
         )
     items.sort(key=lambda item: natural_sort_key(item.path))

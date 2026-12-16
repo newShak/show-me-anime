@@ -77,12 +77,19 @@ export type SeriesMarkResult = {
   skipped: number
 }
 
+export type SeriesSuggestionCover = {
+  node_id: number
+  name: string
+  cover_rel_path: string | null
+}
+
 export type SeriesSuggestion = {
   node_id: number
   name: string
   path: string
   chapter_count: number
   chapter_names: string[]
+  covers: SeriesSuggestionCover[]
 }
 
 export type SeriesSuggestionList = {

@@ -76,6 +76,9 @@ def test_suggest_only_chapter_folders(client, gallery):
     series = next(item for item in body["items"] if item["path"] == "长篇/系列1")
     assert series["chapter_count"] == 2
     assert series["chapter_names"] == ["第1话", "第2话"]
+    assert [cover["name"] for cover in series["covers"]] == ["第1话", "第2话"]
+    assert series["covers"][0]["node_id"] == nodes["长篇/系列1/第1话"]["id"]
+    assert series["covers"][0]["cover_rel_path"]
     assert "长篇" not in paths
     assert "作者" not in paths
     assert "下载" not in paths
