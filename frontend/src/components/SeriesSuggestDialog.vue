@@ -33,7 +33,7 @@
           </span>
         </div>
         <div class="meta">
-          <div class="name" :title="item.name">{{ item.name }}</div>
+          <div class="name" :title="item.path">{{ nodeLabel(item) }}</div>
           <div class="path" :title="item.path">{{ item.path }}</div>
           <div class="chapters" :title="item.chapter_names.join('、')">
             {{ item.chapter_count }} 话 · {{ previewNames(item) }}
@@ -56,6 +56,7 @@ import LazyCover from '@/components/LazyCover.vue'
 import { applySeriesMarks, coverThumbUrl, fetchSeriesSuggestions } from '@/api/nodes'
 import { apiErrorMessage } from '@/api/http'
 import type { SeriesMark, SeriesSuggestion, SeriesSuggestionCover } from '@/types/node'
+import { nodeLabel } from '@/utils/nodeLabel'
 
 const props = defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{

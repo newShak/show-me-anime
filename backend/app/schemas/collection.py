@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 class ChapterItem(BaseModel):
     node_id: int
     name: str
+    display_name: str | None = None
     image_count: int
     cover_rel_path: str | None = None
     sort_order: int

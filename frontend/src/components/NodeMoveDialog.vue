@@ -18,7 +18,7 @@
           :class="{ active: selectedId === item.id, disabled: isBlocked(item) }"
           @click="selectSearchResult(item)"
         >
-          <span class="search-name">{{ item.name }}</span>
+          <span class="search-name">{{ nodeLabel(item) }}</span>
           <span class="search-path">{{ item.path }}</span>
         </li>
       </ul>
@@ -59,6 +59,7 @@ import { fetchNodes } from '@/api/nodes'
 import { searchNodes } from '@/api/search'
 import { useDialogWidth } from '@/composables/useDialogWidth'
 import type { NodeItem } from '@/types/node'
+import { nodeLabel } from '@/utils/nodeLabel'
 
 const dialogWidth = useDialogWidth('480px')
 
@@ -82,7 +83,7 @@ const searchLoading = ref(false)
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 const treeProps = {
-  label: 'name',
+  label: (data: NodeItem) => nodeLabel(data),
   isLeaf: (data: NodeItem) => data.subdir_count === 0 && data.archive_count === 0,
   disabled: (data: NodeItem) => isBlocked(data),
 }

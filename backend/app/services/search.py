@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.constants import ORDER_ASC, SORT_NAME
 from app.db.models import Node, NodeTag
+from app.services.display_name import shown_name
 from app.services.node_sort import sort_nodes
 
 TagSearchMode = str  # "or" | "and"
@@ -144,10 +145,11 @@ def _order_title_matches(nodes: list[Node], query: str) -> list[Node]:
     exact = query.strip().casefold()
     ranked: list[tuple[int, int, str, Node]] = []
     for node in nodes:
-        folded = node.name.casefold()
-        if any(term not in folded for term in terms):
+        folder = node.name.casefold()
+        shown = shown_name(node.name, node.display_name).casefold()
+        if any(term not in folder and term not in shown for term in terms):
             continue
-        ranked.append((0 if folded == exact else 1, node.path.count("/"), node.name, node))
+        ranked.append((0 if folder == exact or shown == exact else 1, node.path.count("/"), shown, node))
     ranked.sort(key=lambda item: (item[0], item[1], item[2]))
     return [item[3] for item in ranked]
 

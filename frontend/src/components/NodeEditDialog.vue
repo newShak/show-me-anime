@@ -1,8 +1,16 @@
 <template>
   <el-dialog v-model="visible" title="编辑节点" :width="dialogWidth" @closed="emit('closed')">
     <el-form v-if="node" label-width="88px">
-      <el-form-item label="名称">
+      <el-form-item label="文件夹名">
         <el-input :model-value="node.name" disabled />
+      </el-form-item>
+      <el-form-item label="展示名称">
+        <el-input
+          v-model="form.display_name"
+          :placeholder="node.name"
+          maxlength="200"
+          clearable
+        />
       </el-form-item>
       <el-form-item label="类型">
         <el-select v-model="form.node_type" style="width: 100%">
@@ -94,6 +102,7 @@ const candidates = ref<CoverCandidate[]>([])
 const allTags = ref<TagItem[]>([])
 const form = ref({
   node_type: 'album',
+  display_name: '',
   cover_choice: undefined as string | undefined,
   tag_ids: [] as number[],
 })
@@ -122,6 +131,7 @@ const previewUrl = computed(() => {
 
 const load = async (node: NodeItem) => {
   form.value.node_type = node.node_type
+  form.value.display_name = node.display_name ?? ''
   form.value.cover_choice = undefined
   form.value.tag_ids = []
 
@@ -169,10 +179,11 @@ const onSave = async () => {
   try {
     const body: {
       node_type: string
+      display_name: string
       cover_index?: number
       cover_rel_path?: string
       cover_manual?: boolean
-    } = { node_type: form.value.node_type }
+    } = { node_type: form.value.node_type, display_name: form.value.display_name }
 
     const choice = form.value.cover_choice
     if (choice === '__auto__') {

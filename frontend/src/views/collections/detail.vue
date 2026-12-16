@@ -80,21 +80,21 @@
               <div v-else class="placeholder">无封面</div>
             </div>
             <div class="chapter-meta">
-              <strong class="card-title" :title="chapter.name">{{ chapter.name }}</strong>
+              <strong class="card-title" :title="chapter.name">{{ nodeLabel(chapter) }}</strong>
               <span>{{ chapter.image_count }} 张</span>
             </div>
             <div class="chapter-actions" @pointerdown.stop @click.stop>
               <el-button text size="small" @click="readChapter(chapter.node_id)">阅读</el-button>
               <el-button text size="small" @click="openAlbum(chapter.node_id)">相册</el-button>
               <el-button text size="small" @click="removeChapter(chapter.node_id)">移出</el-button>
-              <el-button text size="small" type="danger" @click="deleteChapter(chapter.node_id, chapter.name)">删除</el-button>
+              <el-button text size="small" type="danger" @click="deleteChapter(chapter.node_id, nodeLabel(chapter))">删除</el-button>
             </div>
           </article>
         </div>
 
         <section class="preview">
           <div class="preview-bar">
-            <h2 class="card-title" :title="activeChapter?.name">{{ activeChapter?.name }}</h2>
+            <h2 class="card-title" :title="activeChapter?.name">{{ activeChapter ? nodeLabel(activeChapter) : '' }}</h2>
             <el-button :disabled="allVisible" @click="visibleCount += PREVIEW_PAGE">更多</el-button>
             <el-button :disabled="allVisible" @click="visibleCount = images.length">全部预览</el-button>
             <el-button v-if="activeId != null" type="primary" @click="readChapter(activeId)">阅读此话</el-button>
@@ -154,6 +154,7 @@ import { coverThumbUrl, deleteNodes, fetchNodeImages, fetchNodesBatch, fetchProg
 import { batchAddNodeTags, fetchNodesTags, fetchTags, removeNodeTag } from '@/api/tags'
 import { collectionPageScrollId, hasPageScroll, restorePageScroll, savePageScroll } from '@/composables/usePageScroll'
 import type { CollectionDetail } from '@/types/collection'
+import { nodeLabel } from '@/utils/nodeLabel'
 import type { ImageItem } from '@/types/node'
 import type { TagItem } from '@/types/tag'
 
@@ -538,7 +539,7 @@ const onBatchRemove = async () => {
 const onBatchDelete = async () => {
   if (!orderedSelectedIds.value.length) return
   const ids = [...orderedSelectedIds.value]
-  const names = (detail.value?.chapters ?? []).filter((item) => ids.includes(item.node_id)).map((item) => item.name)
+  const names = (detail.value?.chapters ?? []).filter((item) => ids.includes(item.node_id)).map((item) => nodeLabel(item))
   try {
     await ElMessageBox.confirm(
       `确定删除 ${names.length} 个相册？\n\n${names.join('、')}\n\n磁盘上的文件夹将被永久删除。`,

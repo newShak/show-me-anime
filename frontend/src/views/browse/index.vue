@@ -137,7 +137,7 @@
           <header class="page-head">
             <div class="title-row">
               <div>
-                <h1>{{ pageTitle }}</h1>
+                <h1 :title="currentNode?.path">{{ pageTitle }}</h1>
                 <p class="subtitle">{{ subtitle }}</p>
                 <div v-if="currentNodeTags.length" class="node-tags">
                   <el-tag
@@ -228,7 +228,7 @@
                 @move="(node) => openMovePicker([node.id])"
                 @join-collection="(node) => openJoin([node.id])"
                 @series-mark="onSeriesMark"
-                @series-children="(node) => onMarkChildren(node.id, node.name)"
+                @series-children="(node) => onMarkChildren(node.id, nodeLabel(node))"
                 @delete="onDeleteNode"
               />
             </template>
@@ -254,7 +254,7 @@
                   @move="(node) => openMovePicker([node.id])"
                   @join-collection="(node) => openJoin([node.id])"
                   @series-mark="onSeriesMark"
-                  @series-children="(node) => onMarkChildren(node.id, node.name)"
+                  @series-children="(node) => onMarkChildren(node.id, nodeLabel(node))"
                   @delete="onDeleteNode"
                 />
               </KeepAlive>
@@ -344,9 +344,10 @@ import {
 } from '@/composables/useTagSearchNavigate'
 import { parseTagSearchMode, TAG_SEARCH_MODE_OPTIONS, type TagSearchMode } from '@/types/search'
 import type { ImageItem, NodeItem, SeriesMark } from '@/types/node'
+import { nodeLabel } from '@/utils/nodeLabel'
 import type { TagItem } from '@/types/tag'
 
-type Crumb = { id: number | null; name: string }
+type Crumb = { id: number | null; name: string; path?: string }
 
 const route = useRoute()
 const router = useRouter()
@@ -473,7 +474,7 @@ const currentNodeTags = computed(() => {
 })
 
 const pageTitle = computed(() =>
-  nodeId.value == null ? '画廊' : currentNode.value?.name ?? '加载中...',
+  nodeId.value == null ? '画廊' : currentNode.value ? nodeLabel(currentNode.value) : '加载中...',
 )
 
 const subtitle = computed(() => {
@@ -542,7 +543,7 @@ const writeSeriesMarks = async (ids: number[], mark: SeriesMark) => {
 }
 
 const onMarkCurrentChildren = () => {
-  void onMarkChildren(nodeId.value, currentNode.value?.name)
+  void onMarkChildren(nodeId.value, currentNode.value ? nodeLabel(currentNode.value) : undefined)
 }
 
 const onMarkChildren = async (parentId: number | null, name?: string) => {
@@ -819,7 +820,7 @@ const deleteHint = (node: NodeItem) =>
 const onDeleteNode = async (node: NodeItem) => {
   try {
     await ElMessageBox.confirm(
-      `确定删除「${node.name}」？\n\n${deleteHint(node)}`,
+      `确定删除「${nodeLabel(node)}」？\n\n${deleteHint(node)}`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     )
@@ -846,7 +847,7 @@ const onDeleteNode = async (node: NodeItem) => {
 
 const onBatchDelete = async () => {
   if (!selectedIds.value.length) return
-  const names = nodes.value.filter((n) => selectedIds.value.includes(n.id)).map((n) => n.name)
+  const names = nodes.value.filter((n) => selectedIds.value.includes(n.id)).map((n) => nodeLabel(n))
   try {
     await ElMessageBox.confirm(
       `确定删除 ${names.length} 个相册？\n\n${names.join('、')}\n\n磁盘上的文件夹将被永久删除。`,
@@ -885,8 +886,8 @@ const loadCrumbs = async (node: NodeItem | null) => {
     node.parent_id == null ? [] : (await fetchNodeAncestors(node.id)).data
   crumbs.value = [
     ...chain,
-    ...ancestors.map((a) => ({ id: a.id, name: a.name })),
-    { id: node.id, name: node.name },
+    ...ancestors.map((a) => ({ id: a.id, name: nodeLabel(a), path: a.path })),
+    { id: node.id, name: nodeLabel(node), path: node.path },
   ]
 }
 

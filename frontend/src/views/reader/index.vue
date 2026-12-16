@@ -41,6 +41,7 @@ import { getStoredReaderFit, saveReaderFit } from '@/composables/useReaderFit'
 import { fetchFavoriteIds, toggleFavorite } from '@/composables/useFavorites'
 import { touchAlbumView } from '@/composables/useRecentView'
 import { fetchNode, fetchNodeImages, fetchProgress, saveProgress } from '@/api/nodes'
+import { nodeLabel } from '@/utils/nodeLabel'
 import type { ReaderFitMode, ReaderMode } from '@/types/reader'
 
 const route = useRoute()
@@ -72,7 +73,7 @@ const load = async () => {
     fetchFavoriteIds(),
   ])
   favoriteIds.value = favIdsRes.data
-  title.value = nodeRes.data.name
+  title.value = nodeLabel(nodeRes.data)
   total.value = imagesRes.data.total
   cacheVersion.value = nodeRes.data.dir_mtime ?? Date.now()
 

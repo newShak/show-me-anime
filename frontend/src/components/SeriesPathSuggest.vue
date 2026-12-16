@@ -8,7 +8,7 @@
       class="match"
       @click="emit('pick', item.path)"
     >
-      「{{ item.name }}」（{{ item.path }}）
+      「{{ nodeLabel(item) }}」（{{ item.path }}）
     </button>
   </div>
 </template>
@@ -17,6 +17,7 @@
 import { ref, watch } from 'vue'
 import { suggestSeriesPaths } from '@/api/download'
 import type { SeriesPathMatch } from '@/types/download'
+import { nodeLabel } from '@/utils/nodeLabel'
 
 const props = defineProps<{ titles: string[] }>()
 const emit = defineEmits<{ pick: [path: string] }>()

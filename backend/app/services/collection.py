@@ -56,6 +56,7 @@ def _chapter_items(chapters: list[CollectionChapter], nodes: dict[int, Node]) ->
             ChapterItem(
                 node_id=node.id,
                 name=node.name,
+                display_name=node.display_name,
                 image_count=node.image_count,
                 cover_rel_path=node.cover_rel_path,
                 sort_order=chapter.sort_order,

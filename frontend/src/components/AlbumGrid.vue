@@ -49,7 +49,7 @@
       </div>
       <div class="meta">
         <div class="info">
-          <div class="name card-title" :title="node.name">{{ node.name }}</div>
+          <div class="name card-title" :title="node.path">{{ nodeLabel(node) }}</div>
           <div class="sub">{{ subText(node) }}</div>
           <div v-if="captionOf(node.id)" class="caption">{{ captionOf(node.id) }}</div>
         </div>
@@ -106,6 +106,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { MoreFilled } from '@element-plus/icons-vue'
 import LazyCover from '@/components/LazyCover.vue'
 import type { NodeItem } from '@/types/node'
+import { nodeLabel } from '@/utils/nodeLabel'
 import type { TagItem } from '@/types/tag'
 import { coverThumbUrl } from '@/api/nodes'
 

@@ -168,5 +168,6 @@ export type ProxyTestResult = {
 export type SeriesPathMatch = {
   node_id: number
   name: string
+  display_name?: string | null
   path: string
 }

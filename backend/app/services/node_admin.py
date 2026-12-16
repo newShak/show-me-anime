@@ -3,6 +3,7 @@
 from sqlalchemy.orm import Session
 
 from app.db.models import Node, NodeTag, Tag
+from app.services.display_name import shown_name
 from app.services.search import sync_node_search
 
 
@@ -17,4 +18,6 @@ def node_tags_text(db: Session, node_id: int) -> str:
 
 
 def sync_node_search_index(db: Session, node: Node) -> None:
-    sync_node_search(db, node.id, node.name, node.path, node_tags_text(db, node.id))
+    label = shown_name(node.name, node.display_name)
+    title = node.name if label == node.name else f"{label} {node.name}"
+    sync_node_search(db, node.id, title, node.path, node_tags_text(db, node.id))

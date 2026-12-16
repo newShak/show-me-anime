@@ -107,6 +107,7 @@ class SeriesCandidate:
 
     node_id: int
     name: str
+    display_name: str | None
     path: str
     chapter_count: int
     chapter_names: tuple[str, ...]
@@ -119,6 +120,7 @@ class SeriesPathMatch:
 
     node_id: int
     name: str
+    display_name: str | None
     path: str
 
 
@@ -454,6 +456,7 @@ def suggest_series(db: Session) -> list[SeriesCandidate]:
             SeriesCandidate(
                 node_id=node.id,
                 name=node.name,
+                display_name=node.display_name,
                 path=node.path,
                 chapter_count=len(names),
                 chapter_names=names[:_NAME_LIMIT],
@@ -545,7 +548,14 @@ def recommend_series_paths(db: Session, titles: list[str]) -> list[SeriesPathMat
         same_folder = bool(folder_stem) and all(stem == folder_stem for stem in stems)
         same_chapters = bool(common) and all(stem == common for stem in stems)
         if same_folder or same_chapters:
-            matches.append(SeriesPathMatch(node_id=node.id, name=node.name, path=node.path))
+            matches.append(
+                SeriesPathMatch(
+                    node_id=node.id,
+                    name=node.name,
+                    display_name=node.display_name,
+                    path=node.path,
+                )
+            )
     matches.sort(key=lambda item: natural_sort_key(item.path))
     logger.info("series path recommend titles=%s matches=%s", len(titles), len(matches))
     return matches

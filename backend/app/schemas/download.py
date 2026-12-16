@@ -84,6 +84,7 @@ class SeriesPathQuery(BaseModel):
 class SeriesPathMatchResponse(BaseModel):
     node_id: int
     name: str
+    display_name: str | None = None
     path: str
 
 

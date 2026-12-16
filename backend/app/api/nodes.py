@@ -1,5 +1,6 @@
 """节点与相册 API。"""
 
+import logging
 import mimetypes
 import time
 from pathlib import Path
@@ -36,6 +37,7 @@ from app.schemas.node import (
 )
 from app.schemas.progress import ProgressResponse, ProgressUpdate
 from app.services.album_reader import AlbumReader, get_album_reader
+from app.services.display_name import normalize_display_name
 from app.services.cover_candidates import (
     candidate_values,
     inherit_container_cover,
@@ -53,6 +55,8 @@ from app.services.series_mark import (
     suggest_series,
 )
 from app.services.thumbnail import get_or_create_thumbnail, get_or_create_thumbnail_bytes
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["nodes"])
 
@@ -178,6 +182,7 @@ def series_suggestions(db: Session = Depends(get_db)) -> SeriesSuggestionList:
         SeriesSuggestion(
             node_id=item.node_id,
             name=item.name,
+            display_name=item.display_name,
             path=item.path,
             chapter_count=item.chapter_count,
             chapter_names=list(item.chapter_names),
@@ -261,6 +266,17 @@ def update_node(
         if data["node_type"] not in allowed:
             raise HTTPException(status_code=400, detail="invalid node_type")
         node.node_type = data["node_type"]
+
+    if "display_name" in data:
+        try:
+            node.display_name = normalize_display_name(data["display_name"], node.name)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="invalid display_name") from exc
+        logger.info(
+            "update node display name, nodeId=%s, result=%s",
+            node.id,
+            "cleared" if node.display_name is None else "set",
+        )
 
     settings = get_settings()
 

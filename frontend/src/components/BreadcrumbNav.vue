@@ -1,13 +1,13 @@
 <template>
   <el-breadcrumb separator="/" class="crumb">
     <el-breadcrumb-item v-for="item in items" :key="item.id ?? 'root'">
-      <a href="#" @click.prevent="emit('navigate', item.id)">{{ item.name }}</a>
+      <a href="#" :title="item.path" @click.prevent="emit('navigate', item.id)">{{ item.name }}</a>
     </el-breadcrumb-item>
   </el-breadcrumb>
 </template>
 
 <script setup lang="ts">
-export type Crumb = { id: number | null; name: string }
+export type Crumb = { id: number | null; name: string; path?: string }
 
 defineProps<{ items: Crumb[] }>()
 const emit = defineEmits<{ navigate: [id: number | null] }>()

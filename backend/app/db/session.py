@@ -74,6 +74,9 @@ def _migrate_schema(conn) -> None:
     if "series_mark" not in cols:
         logger.info("migrating schema: add nodes.series_mark")
         conn.execute(text("ALTER TABLE nodes ADD COLUMN series_mark TEXT"))
+    if "display_name" not in cols:
+        logger.info("migrating schema: add nodes.display_name")
+        conn.execute(text("ALTER TABLE nodes ADD COLUMN display_name TEXT"))
 
     scan_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(scan_jobs)")).fetchall()}
     if scan_cols and "source" not in scan_cols:

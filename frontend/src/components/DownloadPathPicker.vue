@@ -24,7 +24,7 @@
             :class="{ active: selectedId === item.id }"
             @click="selectSearchResult(item)"
           >
-            <span class="search-name">{{ item.name }}</span>
+            <span class="search-name">{{ nodeLabel(item) }}</span>
             <span class="search-path">{{ item.path }}</span>
           </li>
         </ul>
@@ -78,6 +78,7 @@ import { searchNodes } from '@/api/search'
 import { useDialogWidth } from '@/composables/useDialogWidth'
 import { getDownloadParentPath, saveDownloadParentPath } from '@/composables/useDownloadParentPath'
 import type { NodeItem } from '@/types/node'
+import { nodeLabel } from '@/utils/nodeLabel'
 
 const dialogWidth = useDialogWidth('480px')
 
@@ -105,7 +106,7 @@ const isContainer = (item: NodeItem) => item.source_type !== 'zip' && item.node_
 const CONTAINER_NODE_TYPES = ['container']
 
 const treeProps = {
-  label: 'name',
+  label: (data: NodeItem) => nodeLabel(data),
   isLeaf: (data: NodeItem) => data.subdir_count === 0 && data.archive_count === 0,
 }
 

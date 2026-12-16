@@ -2,6 +2,7 @@ export type NodeItem = {
   id: number
   parent_id: number | null
   name: string
+  display_name?: string | null
   path: string
   node_type: string
   source_type: string
@@ -33,6 +34,7 @@ export type ImageItem = {
 
 export type NodeUpdate = {
   node_type?: string
+  display_name?: string | null
   cover_rel_path?: string | null
   cover_index?: number
   cover_manual?: boolean
@@ -86,6 +88,7 @@ export type SeriesSuggestionCover = {
 export type SeriesSuggestion = {
   node_id: number
   name: string
+  display_name?: string | null
   path: string
   chapter_count: number
   chapter_names: string[]

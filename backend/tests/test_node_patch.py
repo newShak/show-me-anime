@@ -27,6 +27,38 @@ def test_patch_node_type_and_cover(client, gallery):
     assert cover.status_code == 200
 
 
+def test_patch_display_name_and_search(client, gallery):
+    _make_album(gallery, ["1.jpg"])
+    client.post("/api/scan/trigger")
+    node_id = next(n["id"] for n in client.get("/api/nodes").json() if n["name"] == "patch-album")
+
+    renamed = client.patch(f"/api/nodes/{node_id}", json={"display_name": "  我的相册  "})
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "patch-album"
+    assert renamed.json()["display_name"] == "我的相册"
+
+    by_label = client.get("/api/search", params={"q": "我的相册", "match": "title"})
+    assert by_label.status_code == 200
+    assert node_id in {item["id"] for item in by_label.json()["items"]}
+
+    by_folder = client.get("/api/search", params={"q": "patch-album", "match": "title"})
+    assert node_id in {item["id"] for item in by_folder.json()["items"]}
+
+    same = client.patch(f"/api/nodes/{node_id}", json={"display_name": "patch-album"})
+    assert same.status_code == 200
+    assert same.json()["display_name"] is None
+
+    cleared = client.patch(f"/api/nodes/{node_id}", json={"display_name": "  "})
+    assert cleared.status_code == 200
+    assert cleared.json()["display_name"] is None
+
+    client.patch(f"/api/nodes/{node_id}", json={"display_name": "保留的名字"})
+    client.post("/api/scan/trigger")
+    again = client.get(f"/api/nodes/{node_id}").json()
+    assert again["name"] == "patch-album"
+    assert again["display_name"] == "保留的名字"
+
+
 def test_patch_invalid_node_type(client, gallery):
     _make_album(gallery, ["1.jpg"])
     client.post("/api/scan/trigger")

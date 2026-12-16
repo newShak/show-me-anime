@@ -32,7 +32,7 @@
               :src="coverThumbUrl(chapter.node_id, chapter.cover_rel_path)"
             />
             <div v-else class="placeholder">无封面</div>
-            <span>{{ chapter.name }}</span>
+            <span>{{ nodeLabel(chapter) }}</span>
           </button>
         </div>
       </el-form-item>
@@ -52,6 +52,7 @@ import { apiErrorMessage } from '@/api/http'
 import { coverThumbUrl } from '@/api/nodes'
 import LazyCover from '@/components/LazyCover.vue'
 import type { CollectionDetail } from '@/types/collection'
+import { nodeLabel } from '@/utils/nodeLabel'
 
 const props = defineProps<{ modelValue: boolean; detail: CollectionDetail | null }>()
 const emit = defineEmits<{ 'update:modelValue': [boolean]; saved: [] }>()

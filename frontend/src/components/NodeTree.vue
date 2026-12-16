@@ -12,11 +12,12 @@
 <script setup lang="ts">
 import type { NodeItem } from '@/types/node'
 import { fetchNodes } from '@/api/nodes'
+import { nodeLabel } from '@/utils/nodeLabel'
 
 const emit = defineEmits<{ select: [id: number | null] }>()
 
 const treeProps = {
-  label: 'name',
+  label: (data: NodeItem) => nodeLabel(data),
   isLeaf: (data: NodeItem) => data.node_type === 'album',
 }
 

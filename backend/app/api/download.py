@@ -342,7 +342,12 @@ def download_preview(
 def series_paths(body: SeriesPathQuery, db: Session = Depends(get_db)) -> SeriesPathListResponse:
     """按标题在已标系列目录里找推荐保存位置。不改动默认路径。"""
     matches = [
-        SeriesPathMatchResponse(node_id=item.node_id, name=item.name, path=item.path)
+        SeriesPathMatchResponse(
+            node_id=item.node_id,
+            name=item.name,
+            display_name=item.display_name,
+            path=item.path,
+        )
         for item in recommend_series_paths(db, body.titles)
     ]
     return SeriesPathListResponse(matches=matches)

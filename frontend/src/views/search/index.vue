@@ -154,6 +154,7 @@ import {
   type SearchHistoryItem,
 } from '@/composables/useSearchHistory'
 import type { NodeItem } from '@/types/node'
+import { nodeLabel } from '@/utils/nodeLabel'
 import type { TagItem } from '@/types/tag'
 import { useTagSearchNavigate } from '@/composables/useTagSearchNavigate'
 import { parseTagSearchMode, TAG_SEARCH_MODE_OPTIONS, type TagSearchMode } from '@/types/search'
@@ -589,7 +590,7 @@ const deleteHint = (node: NodeItem) =>
 const onDeleteNode = async (node: NodeItem) => {
   try {
     await ElMessageBox.confirm(
-      `确定删除「${node.name}」？\n\n${deleteHint(node)}`,
+      `确定删除「${nodeLabel(node)}」？\n\n${deleteHint(node)}`,
       '删除确认',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
     )
@@ -614,7 +615,7 @@ const onDeleteNode = async (node: NodeItem) => {
 
 const onBatchDelete = async () => {
   if (!selectedNodeIds.value.length) return
-  const names = items.value.filter((n) => selectedNodeIds.value.includes(n.id)).map((n) => n.name)
+  const names = items.value.filter((n) => selectedNodeIds.value.includes(n.id)).map((n) => nodeLabel(n))
   try {
     await ElMessageBox.confirm(
       `确定删除 ${names.length} 个相册？\n\n${names.join('、')}\n\n磁盘上的文件夹将被永久删除。`,

@@ -1,6 +1,7 @@
 export type ChapterItem = {
   node_id: number
   name: string
+  display_name?: string | null
   image_count: number
   cover_rel_path: string | null
   sort_order: number

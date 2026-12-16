@@ -9,6 +9,7 @@ class NodeResponse(BaseModel):
     id: int
     parent_id: int | None
     name: str
+    display_name: str | None = None
     path: str
     node_type: str
     source_type: str
@@ -53,6 +54,7 @@ class CoverCandidateListResponse(BaseModel):
 
 class NodeUpdate(BaseModel):
     node_type: str | None = None
+    display_name: str | None = Field(default=None, max_length=200)
     cover_rel_path: str | None = None
     cover_index: int | None = Field(default=None, ge=0)
     cover_manual: bool | None = None
@@ -112,6 +114,7 @@ class SeriesSuggestionCover(BaseModel):
 class SeriesSuggestion(BaseModel):
     node_id: int
     name: str
+    display_name: str | None = None
     path: str
     chapter_count: int
     chapter_names: list[str]
