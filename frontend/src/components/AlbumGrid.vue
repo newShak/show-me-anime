@@ -15,7 +15,10 @@
         @change="emit('toggle', node.id)"
       />
       <div class="cover-wrap">
-        <span v-if="progressText(node)" class="progress-badge">{{ progressText(node) }}</span>
+        <div v-if="node.series_mark === 'series' || progressText(node)" class="left-badges">
+          <span v-if="node.series_mark === 'series'" class="series-badge">系列</span>
+          <span v-if="progressText(node)" class="progress-badge">{{ progressText(node) }}</span>
+        </div>
         <span v-if="cornerText(node)" class="corner-badge">{{ cornerText(node) }}</span>
         <LazyCover
           v-if="node.cover_rel_path"
@@ -378,28 +381,50 @@ const subText = (node: NodeItem) => {
   pointer-events: none;
 }
 
-.progress-badge,
-.corner-badge {
+.left-badges {
   position: absolute;
   top: 8px;
+  left: 8px;
   z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: calc(100% - 40px);
+  pointer-events: none;
+}
+
+.card:has(.check) .left-badges {
+  left: 34px;
+}
+
+.series-badge,
+.progress-badge,
+.corner-badge {
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
   color: #fff;
-  background: rgb(0 0 0 / 55%);
-  backdrop-filter: blur(4px);
   pointer-events: none;
 }
 
+.series-badge {
+  background: var(--el-color-primary);
+}
+
 .progress-badge {
-  left: 8px;
+  background: rgb(0 0 0 / 55%);
+  backdrop-filter: blur(4px);
 }
 
 .corner-badge {
+  position: absolute;
+  top: 8px;
   right: 8px;
+  z-index: 4;
+  background: rgb(0 0 0 / 55%);
+  backdrop-filter: blur(4px);
 }
 
 .cover-wrap:has(.corner-badge) .fav-btn {

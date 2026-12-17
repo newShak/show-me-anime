@@ -25,6 +25,17 @@
         size="small"
         @change="onTagModeChange"
       />
+      <el-select
+        v-model="nodeTypes"
+        class="type-select"
+        multiple
+        collapse-tags
+        clearable
+        placeholder="类型"
+        @change="onNodeTypeChange"
+      >
+        <el-option v-for="opt in NODE_TYPE_OPTIONS" :key="opt.value" :label="opt.label" :value="opt.value" />
+      </el-select>
       <el-select v-model="sortValue" class="sort-select" @change="onSortChange">
         <el-option v-for="opt in SORT_OPTIONS" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
@@ -98,7 +109,7 @@
         </div>
       </template>
 
-      <el-empty v-else-if="hasFilter" description="未找到匹配的相册" />
+      <el-empty v-else-if="hasFilter" description="未找到匹配的结果" />
       <el-empty v-else description="输入关键词或选择标签搜索相册" />
     </main>
 
@@ -160,6 +171,7 @@ import { useTagSearchNavigate } from '@/composables/useTagSearchNavigate'
 import { parseTagSearchMode, TAG_SEARCH_MODE_OPTIONS, type TagSearchMode } from '@/types/search'
 import { clearPageScroll, hasPageScroll, restorePageScroll, savePageScroll } from '@/composables/usePageScroll'
 import { getSearchViewCache, searchViewKey, setSearchViewCache } from '@/composables/useSearchViewCache'
+import { NODE_TYPE_OPTIONS, nodeTypeLabel, parseNodeTypes } from '@/utils/nodeTypes'
 import { getStoredSort, parseSortValue, saveSort, SEARCH_SORT_KEY, SORT_OPTIONS } from '@/composables/useNodeSort'
 
 const PAGE_SIZE = 20
@@ -170,6 +182,7 @@ const { navigateByTag } = useTagSearchNavigate()
 
 const query = ref('')
 const selectedTagIds = ref<number[]>([])
+const nodeTypes = ref<string[]>([])
 const tagMode = ref<TagSearchMode>('or')
 const allTags = ref<TagItem[]>([])
 const items = ref<NodeItem[]>([])
@@ -261,6 +274,9 @@ const summaryText = computed(() => {
     const joiner = selectedTagIds.value.length > 1 && tagMode.value === 'and' ? ' 且 ' : ' / '
     parts.push(`标签${selectedTagIds.value.length > 1 && tagMode.value === 'and' ? '（全部）' : ''}「${names.join(joiner)}」`)
   }
+  if (nodeTypes.value.length) {
+    parts.push(`类型「${nodeTypes.value.map(nodeTypeLabel).join(' / ')}」`)
+  }
   return parts.join('，')
 })
 
@@ -303,6 +319,7 @@ const syncRoute = () => {
     next.tags = selectedTagIds.value.join(',')
     if (selectedTagIds.value.length > 1 && tagMode.value === 'and') next.tag_mode = 'and'
   }
+  if (nodeTypes.value.length) next.types = nodeTypes.value.join(',')
   router.replace({ path: '/search', query: next })
 }
 
@@ -365,6 +382,7 @@ const runSearch = async (append = false) => {
       q: q || undefined,
       tagIds,
       tagMode: tagMode.value,
+      nodeTypes: nodeTypes.value,
       sortBy: nodeSort.value.sortBy,
       sortOrder: nodeSort.value.sortOrder,
       limit: PAGE_SIZE,
@@ -409,6 +427,10 @@ const onTagChange = () => {
   persistHistory()
 }
 
+const onNodeTypeChange = () => {
+  syncRoute()
+}
+
 const onTagModeChange = () => {
   if (selectedTagIds.value.length <= 1) return
   syncRoute()
@@ -433,7 +455,8 @@ const onClearHistory = () => {
   refreshHistory()
 }
 
-const currentSearchKey = () => searchViewKey(query.value, selectedTagIds.value, tagMode.value, sortValue.value)
+const currentSearchKey = () =>
+  searchViewKey(query.value, selectedTagIds.value, tagMode.value, sortValue.value, nodeTypes.value)
 
 const onSortChange = () => {
   saveSort(nodeSort.value, SEARCH_SORT_KEY)
@@ -658,11 +681,12 @@ const parseTagIds = (raw: unknown) => {
 let observer: IntersectionObserver | undefined
 
 watch(
-  () => [route.query.q, route.query.tags, route.query.tag_mode] as const,
-  ([q, tags, mode]) => {
+  () => [route.query.q, route.query.tags, route.query.tag_mode, route.query.types] as const,
+  ([q, tags, mode, types]) => {
     query.value = typeof q === 'string' ? q : ''
     selectedTagIds.value = parseTagIds(tags)
     tagMode.value = parseTagSearchMode(mode)
+    nodeTypes.value = parseNodeTypes(types)
     if (restoreSearchView()) return
     window.scrollTo(0, 0)
     runSearch()
@@ -732,8 +756,9 @@ onUnmounted(() => {
   }
 }
 
-.sort-select {
-  width: 128px;
+.sort-select,
+.type-select {
+  width: 148px;
 }
 
 .history-panel {

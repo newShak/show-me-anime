@@ -12,8 +12,14 @@ export type SearchViewSnapshot = {
 const store = new Map<string, SearchViewSnapshot>()
 
 /** 同一关键词和标签才恢复同一份结果。 */
-export const searchViewKey = (q: string, tagIds: number[], tagMode: string, sort = 'name:asc') =>
-  `${q.trim()}\n${[...tagIds].sort((a, b) => a - b).join(',')}\n${tagMode}\n${sort}`
+export const searchViewKey = (
+  q: string,
+  tagIds: number[],
+  tagMode: string,
+  sort = 'name:asc',
+  nodeTypes: string[] = [],
+) =>
+  `${q.trim()}\n${[...tagIds].sort((a, b) => a - b).join(',')}\n${tagMode}\n${sort}\n${[...nodeTypes].sort().join(',')}`
 
 /** 取出离开搜索页时的结果。 */
 export const getSearchViewCache = (key: string): SearchViewSnapshot | null => {

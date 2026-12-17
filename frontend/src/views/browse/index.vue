@@ -30,6 +30,22 @@
           </el-button>
           <span class="float-divider" />
           <el-select
+            v-model="typeFilter"
+            class="type-select"
+            size="small"
+            multiple
+            collapse-tags
+            clearable
+            placeholder="类型"
+          >
+            <el-option
+              v-for="opt in NODE_TYPE_OPTIONS"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
+          <el-select
             v-model="sortValue"
             class="sort-select"
             size="small"
@@ -208,9 +224,13 @@
             <template v-if="currentNode && isAlbumView">
               <ImageGrid :node-id="currentNode.id" :images="images" @open="openReader" />
               <div v-if="nodes.length" class="section-label">子文件夹</div>
+              <el-empty
+                v-if="typeFilter.length && nodes.length && !visibleNodes.length"
+                description="当前没有这种类型"
+              />
               <AlbumGrid
-                v-if="nodes.length"
-                :nodes="nodes"
+                v-if="visibleNodes.length"
+                :nodes="visibleNodes"
                 :selectable="selectMode"
                 :selected-ids="selectedIds"
                 :node-tags="nodeTagsMap"
@@ -234,9 +254,14 @@
             </template>
             <template v-else>
               <KeepAlive :max="12">
+                <el-empty
+                  v-if="typeFilter.length && nodes.length && !visibleNodes.length"
+                  description="当前没有这种类型"
+                />
                 <AlbumGrid
+                  v-else
                   :key="`grid-${nodeId ?? 'root'}`"
-                  :nodes="nodes"
+                  :nodes="visibleNodes"
                   :selectable="selectMode"
                   :selected-ids="selectedIds"
                   :node-tags="nodeTagsMap"
@@ -345,6 +370,7 @@ import {
 import { parseTagSearchMode, TAG_SEARCH_MODE_OPTIONS, type TagSearchMode } from '@/types/search'
 import type { ImageItem, NodeItem, SeriesMark } from '@/types/node'
 import { nodeLabel } from '@/utils/nodeLabel'
+import { NODE_TYPE_OPTIONS, filterByNodeType } from '@/utils/nodeTypes'
 import type { TagItem } from '@/types/tag'
 
 type Crumb = { id: number | null; name: string; path?: string }
@@ -353,6 +379,13 @@ const route = useRoute()
 const router = useRouter()
 
 const nodes = ref<NodeItem[]>([])
+const typeFilter = ref<string[]>([])
+const visibleNodes = computed(() => filterByNodeType(nodes.value, typeFilter.value))
+
+watch(typeFilter, () => {
+  const visible = new Set(visibleNodes.value.map((node) => node.id))
+  selectedIds.value = selectedIds.value.filter((id) => visible.has(id))
+})
 const images = ref<ImageItem[]>([])
 const currentNode = ref<NodeItem | null>(null)
 const crumbs = ref<Crumb[]>([{ id: null, name: '画廊' }])
@@ -487,7 +520,10 @@ const subtitle = computed(() => {
     if (currentNode.value.archive_count > 0) parts.push(`${currentNode.value.archive_count} 个压缩包`)
     if (parts.length) return parts.join(' · ')
   }
-  const count = nodes.value.length
+  const count = visibleNodes.value.length
+  if (typeFilter.value.length && nodes.value.length !== count) {
+    return count ? `显示 ${count} / ${nodes.value.length} 项` : '当前没有这种类型'
+  }
   return count ? `${count} 项` : '暂无内容'
 })
 
@@ -504,7 +540,7 @@ const canMkdir = computed(() => {
 })
 
 const allSelected = computed(
-  () => nodes.value.length > 0 && selectedIds.value.length === nodes.value.length,
+  () => visibleNodes.value.length > 0 && visibleNodes.value.every((node) => selectedIds.value.includes(node.id)),
 )
 
 const isFolderNode = (node: NodeItem) => node.node_type === 'container' || node.node_type === 'both'
@@ -658,7 +694,7 @@ const toggleSelect = (id: number) => {
 }
 
 const toggleSelectAll = () => {
-  selectedIds.value = allSelected.value ? [] : nodes.value.map((n) => n.id)
+  selectedIds.value = allSelected.value ? [] : visibleNodes.value.map((n) => n.id)
 }
 
 const loadNodeTags = async (ids: number[]) => {
@@ -1235,6 +1271,10 @@ onMounted(async () => {
 
 .float-bar :deep(.el-button + .el-button) {
   margin-left: 0;
+}
+
+.type-select {
+  width: 100%;
 }
 
 .float-divider {
