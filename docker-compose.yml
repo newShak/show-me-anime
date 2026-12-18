@@ -15,6 +15,9 @@ services:
       LOG_DIR: /data/logs
       DATABASE_URL: sqlite:////app/data/gallery.db
       WATCH_ENABLED: "true"
+      MALLOC_MMAP_THRESHOLD_: "131072"
+      MALLOC_TRIM_THRESHOLD_: "131072"
+      MALLOC_ARENA_MAX: "4"
     volumes:
       - ./gallery:/data/gallery
       - ./data/thumbs:/data/thumbs

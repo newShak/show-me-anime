@@ -5,7 +5,7 @@ import mimetypes
 import time
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
@@ -49,6 +49,7 @@ from app.services.node_delete import delete_nodes
 from app.services.node_mkdir import mkdir_node
 from app.services.node_move import move_nodes
 from app.services.node_sort import SORT_FIELDS, SORT_ORDERS, sort_nodes
+from app.services.memory import release_heap
 from app.services.series_mark import (
     apply_series_marks,
     mark_series_children,
@@ -397,6 +398,7 @@ def list_node_images(
 def get_image_file(
     node_id: int,
     index: int,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     reader: AlbumReader = Depends(get_album_reader),
 ):
@@ -404,6 +406,8 @@ def get_image_file(
     if node is None:
         raise HTTPException(status_code=404, detail="node not found")
     source = resolve_image_source(node, index, db, reader)
+    if source.data is not None:
+        background_tasks.add_task(release_heap)
     return _image_response(source)
 
 
@@ -411,6 +415,7 @@ def get_image_file(
 def get_image_thumb(
     node_id: int,
     index: int,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     reader: AlbumReader = Depends(get_album_reader),
 ) -> FileResponse:
@@ -419,13 +424,17 @@ def get_image_thumb(
         raise HTTPException(status_code=404, detail="node not found")
     settings = get_settings()
     source = resolve_image_source(node, index, db, reader, settings)
+    held_archive = source.data is not None
     thumb_path = _thumb_path(node, source, settings)
+    if held_archive:
+        background_tasks.add_task(release_heap)
     return FileResponse(thumb_path, media_type="image/webp")
 
 
 @router.get("/nodes/{node_id}/cover/thumb")
 def get_cover_thumb(
     node_id: int,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     reader: AlbumReader = Depends(get_album_reader),
 ) -> FileResponse:
@@ -434,7 +443,10 @@ def get_cover_thumb(
         raise HTTPException(status_code=404, detail="node not found")
     settings = get_settings()
     source = resolve_cover_source(node, db, reader, settings)
+    held_archive = source.data is not None
     thumb_path = _thumb_path(node, source, settings)
+    if held_archive:
+        background_tasks.add_task(release_heap)
     return FileResponse(thumb_path, media_type="image/webp")
 
 

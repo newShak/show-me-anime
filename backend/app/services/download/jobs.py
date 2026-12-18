@@ -30,6 +30,7 @@ from app.services.download.records import (
     update_record,
 )
 from app.services.download.jm_adapter import SOURCE_ID as JM_SOURCE_ID
+from app.services.memory import release_heap
 from app.services.download.registry import get_adapter
 from app.services.download.types import DownloadCancelled, DownloadJobState, RetryAllFailedResult, RetryJobResult
 from app.services.download.naming import album_folder_name
@@ -791,6 +792,7 @@ def _run_job(job_id: str) -> None:
             _cancel_ids.discard(job_id)
         if acquired:
             sem.release()
+        release_heap()
 
 
 def _write_mock_images(

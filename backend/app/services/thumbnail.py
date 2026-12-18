@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 from app.config import Settings, get_settings
+from app.services.memory import release_heap
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,8 @@ def ensure_thumbnail(source: Path, dest: Path, max_size: int) -> Path:
     except OSError as exc:
         logger.warning("thumb failed source=%s error=%s", source, exc)
         raise
+    finally:
+        release_heap()
     return dest
 
 
@@ -61,6 +64,8 @@ def ensure_thumbnail_bytes(data: bytes, dest: Path, max_size: int, source_mtime:
     except OSError as exc:
         logger.warning("thumb failed dest=%s error=%s", dest, exc)
         raise
+    finally:
+        release_heap()
     return dest
 
 

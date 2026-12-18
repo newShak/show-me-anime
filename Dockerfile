@@ -40,6 +40,13 @@ ENV GALLERY_ROOT=/data/gallery \
     HOST=0.0.0.0 \
     PORT=8000
 
+# 固定 mmap 阈值，避免 glibc 把阈值抬到数十 MB 后把整张原图留在进程堆里。
+# 超过 128KB 的分配在 free 时直接归还；堆顶空闲超过 128KB 时自动 trim。
+# 线程堆数量封顶，避免每个工作线程各留一份高水位。
+ENV MALLOC_MMAP_THRESHOLD_=131072 \
+    MALLOC_TRIM_THRESHOLD_=131072 \
+    MALLOC_ARENA_MAX=4
+
 EXPOSE 8000
 
 WORKDIR /app/backend
